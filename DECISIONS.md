@@ -63,9 +63,10 @@ Every meaningful choice, mock, and trade-off. Format: **what / why / trade-off /
 - **Rejected:** Sending raw HTML (huge tokens, leaks page content), hard dependency on key (blocks dev/CI).
 
 ### Build tooling: NodeNext + pinned TypeScript; build deps in `dependencies`
-- **What:** `module`/`moduleResolution: "NodeNext"` with CommonJS output (no `"type": "module"` in package.json). `typescript` pinned exactly to `5.7.2`. `typescript` + `@types/node|express|cors` live in `dependencies`, not `devDependencies`.
+- **What:** `module`/`moduleResolution: "NodeNext"` with CommonJS output (no `"type": "module"` in package.json). `typescript` pinned exactly to `5.7.2`. **Every `@types/*` package and `typescript` live in `dependencies`** — never devDependencies.
 - **Why:** Render's npm resolved a newer TypeScript via the `^` range where legacy `moduleResolution: "node"` (node10) is removed → build failed with TS5108. NodeNext matches Node.js runtime semantics and is the forward-compatible choice. Exact pin makes local/CI/Render compile identically. Build deps must be in `dependencies` because Render sets `NODE_ENV=production` → `npm install` skips devDependencies → `tsc` would have no `@types/*`.
 - **Trade-off:** `@types/*` and `typescript` ship in the production `node_modules` (unused at runtime). Cost is a few MB — irrelevant vs. a broken deploy.
+- **Rule (learned twice on Render):** Render sets `NODE_ENV=production` → `npm install` skips devDependencies → any package `tsc` needs at build time MUST be in `dependencies`. This bit us twice: first `@types/node|express|cors`, then `@types/jsonwebtoken|cookie-parser`. Blanket rule now: **all `@types/*` in dependencies**. Verified with `npm ci --omit=dev && npm run build` before pushing.
 - **Rejected:** Full ESM migration (`"type": "module"`) — would force explicit `.js` extensions on every relative import; unnecessary churn in a 3-day build. `moduleResolution: "Bundler"` — meant for bundlers, not `tsc`→`node dist/` output.
 
 ### Deployment: Vercel (frontend) + Render free (backend) — LIVE
