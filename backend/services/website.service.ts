@@ -1,0 +1,108 @@
+import Website, { IWebsite } from '../models/Website';
+import AuditRun from '../models/AuditRun';
+import { assertCanAddWebsite } from './billing.service';
+import { assertPublicHttpUrl } from '../utils/ssrf';
+import { fetchPage } from '../utils/fetchPage';
+import { badRequest, forbidden, notFound } from '../utils/httpError';
+import { executeAuditRun } from './audit/audit.service';
+
+/** Normalize + validate a user-supplied URL: format, DNS, private-IP block. */
+export async function normalizeAndValidateUrl(input: string): Promise<string> {
+  const trimmed = input.trim();
+  if (!trimmed) throw badRequest('URL is required');
+  // Prepend https:// only when there's no explicit scheme (any scheme://).
+  // Otherwise 'ftp://x.com' would become 'https://ftp://x.com' and the
+  // hostname check would DNS-resolve 'ftp' instead of rejecting fast.
+  const withScheme = /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(trimmed)
+    ? trimmed
+    : `https://${trimmed}`;
+  const url = await assertPublicHttpUrl(withScheme);
+  return url.toString();
+}
+
+export async function addWebsite(
+  userId: string,
+  input: { url: string; name?: string }
+): Promise<IWebsite> {
+  const normalized = await normalizeAndValidateUrl(input.url);
+
+  // Liveness probe — domain must actually respond to HTTP(S)
+  const probe = await fetchPage(normalized, 8000);
+  if (probe.status === null) {
+    throw badRequest(`Site is unreachable: ${probe.error || 'no response'}`);
+  }
+
+  // Plan limit enforced server-side — before any document is created.
+  await assertCanAddWebsite(userId);
+
+  return Website.create({
+    userId,
+    url: normalized,
+    name: (input.name || '').trim(),
+  });
+}
+
+export async function listWebsites(userId: string) {
+  return Website.find({ userId }).sort({ createdAt: 1 }).lean();
+}
+
+export async function getWebsite(userId: string, websiteId: string) {
+  const website = await Website.findOne({ _id: websiteId, userId });
+  if (!website) throw notFound('Website not found');
+  return website;
+}
+
+export async function getWebsiteWithRuns(userId: string, websiteId: string) {
+  const website = await getWebsite(userId, websiteId);
+  const runs = await AuditRun.find({ websiteId: website._id })
+    .sort({ createdAt: -1 })
+    .limit(20)
+    .lean();
+  return { website, runs };
+}
+
+export async function updateWebsite(
+  userId: string,
+  websiteId: string,
+  input: { name?: string; url?: string }
+): Promise<IWebsite> {
+  const website = await getWebsite(userId, websiteId);
+  if (input.name !== undefined) website.name = input.name.trim().slice(0, 100);
+  if (input.url !== undefined) {
+    website.url = await normalizeAndValidateUrl(input.url);
+  }
+  await website.save();
+  return website;
+}
+
+export async function deleteWebsite(userId: string, websiteId: string): Promise<void> {
+  const website = await getWebsite(userId, websiteId);
+  await AuditRun.deleteMany({ websiteId: website._id });
+  await website.deleteOne();
+}
+
+/**
+ * Queue a manual audit. The run is persisted as 'queued' immediately and
+ * executed asynchronously — never inside the request/response cycle.
+ * (Interim in-process trigger via setImmediate; Step 5 replaces this with
+ * durable Agenda scheduling + retries.)
+ */
+export async function triggerAudit(userId: string, websiteId: string) {
+  const website = await getWebsite(userId, websiteId);
+  if (website.status === 'paused') {
+    throw forbidden('This website is paused — upgrade your plan to resume audits');
+  }
+  const run = await AuditRun.create({
+    websiteId: website._id,
+    userId,
+    status: 'queued',
+    trigger: 'manual',
+  });
+  const runId = run.id;
+  setImmediate(() => {
+    executeAuditRun(runId).catch((err) =>
+      console.error(`Audit run ${runId} crashed:`, err)
+    );
+  });
+  return run;
+}

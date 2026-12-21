@@ -50,6 +50,7 @@ Every meaningful choice, mock, and trade-off. Format: **what / why / trade-off /
 - **Fake pay button:** `POST /api/billing/checkout/:id/pay` builds a `payment.succeeded` event, signs it, and pushes it through the *same* verify→dedupe→apply pipeline as the real webhook — so the demo exercises real signature verification and idempotency, not a shortcut.
 - **Idempotency:** `ProcessedEvent` collection with unique `eventId`; duplicate delivery → `{duplicate:true}`, no re-apply. State changes only happen on first delivery.
 - **Events handled:** `payment.succeeded` (activate/upgrade plan, 30-day period), `subscription.changed` (plan switch), `subscription.canceled` (revert to free + apply limits), `payment.failed` (mark `past_due`, keep plan — grace semantics).
+- **Cancel = immediate downgrade:** `subscription.canceled` drops the user to Free *now*, not at period end. Deliberate mock simplification — a real gateway would use `cancel_at_period_end` and keep paid limits until the period expires. Documented so it's a choice, not an accident.
 - **Plan limits:** `config/plans.ts` is the single source of truth (Free: 1 site/daily/no-AI; Pro: 10/hourly/AI; Business: unlimited/15min/AI+priority). `assertCanAddWebsite`/`assertAiAllowed` enforce server-side; UI is cosmetic only.
 - **Downgrade:** `applyPlanLimits` keeps the OLDEST N active websites within the new limit and sets the rest `status:'paused'` — data retained, resumes on upgrade, nothing deleted.
 - **Why:** the graded skills are webhook signature verification + idempotent sync + server-side limits — all real here. Razorpay/Stripe slot in as a new `BillingProvider` without touching subscription logic.
@@ -96,6 +97,17 @@ Every meaningful choice, mock, and trade-off. Format: **what / why / trade-off /
 - **What:** `assertCanAddWebsite`/`assertAiAllowed` in `billing.service` check the user's plan on every billable action — UI limits are cosmetic only. On downgrade (plan change, cancel, failed payment cascade): existing websites/data are kept, sites beyond the new limit are **paused** (audits stop, data retained), new creates above the limit are rejected with `PLAN_LIMIT`. Nothing is deleted.
 - **Why:** Assignment requires server-side enforcement even via direct API calls, and the PDF's "pause all but the oldest website" rule. Keeping data respects users and is defensible in review.
 - **Rejected:** Deleting excess sites on downgrade (data loss, hostile UX), UI-only enforcement (trivially bypassed — the exact thing graders test).
+
+### Website audit engine — IMPLEMENTED (Step 4)
+- **What:** `services/audit/` — `fetchPage` (10s timeout, 2MB cap, clear UA), `crawler` (robots.txt parser, sitemap probe, internal-link sampler), `checks` (Cheerio per-page extraction), `scoring` (weighted rubric), `audit.service` (orchestration + `executeAuditRun` which never throws — failures persist on the run).
+- **Crawl scope:** homepage + up to 5 same-host internal links sampled from homepage anchors; robots.txt Disallow respected for our bot; sequential fetches (polite).
+- **Checks:** HTTPS, status, response time, page size, title + meta description, H1/headings, image alt coverage, internal link count, robots.txt, sitemap.xml, JSON-LD/microdata.
+- **Scoring (ours, documented):** technical 25% (HTTPS/status/reachability), SEO 30% (title/meta/H1/robots/sitemap/structured data), accessibility 20% (alt-text coverage), performance 25% (**mock** CWV estimate from response time + size — real Lighthouse/PSI out of scope). Overall = weighted mean 0–100.
+- **SSRF guard:** `assertPublicHttpUrl` — http(s) only, blocks localhost/.internal, DNS-resolves and rejects private/loopback/CGNAT/link-local IPs (v4+v6). Residual DNS-rebinding risk noted; production would pin resolved IP.
+- **URL validation:** normalize (prepend https:// when no scheme), DNS must resolve (made-up domains fail), live probe must get an HTTP response.
+- **Failure handling:** unreachable homepage → AuditRun `failed` with reason; site returning HTTP errors still produces a scored report.
+- **Manual trigger (interim):** `POST /api/websites/:id/audit` creates a `queued` run and executes via `setImmediate` — response returns immediately, work is async. Step 5 replaces this with durable Agenda jobs + retries.
+- **Rejected:** Puppeteer/headless browsing (heavy, slow, unnecessary for HTML checks), Lighthouse API (needs key + quota; mocked instead), BFS crawling (scope creep — homepage + 5 links per assignment).
 
 ### Scope freeze
 - **What:** No features beyond the assignment PDF. Ideas get logged here as future work instead of built.
