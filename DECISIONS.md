@@ -1,0 +1,91 @@
+# DECISIONS.md — FlowPilot
+
+Every meaningful choice, mock, and trade-off. Format: **what / why / trade-off / alternative rejected**.
+
+---
+
+## Step 1 — Scaffold & architecture
+
+### Monorepo: `frontend/` + `backend/` in one repo
+- **What:** Single GitHub repo; Next.js app in `frontend/`, Express API in `backend/`.
+- **Why:** Assignment is one deliverable; one repo = one CI pipeline, one place reviewers look. Vercel/Render both support a root-directory setting.
+- **Trade-off:** No shared TypeScript types package — we duplicate small interfaces or keep API contracts simple JSON. Acceptable at this scale.
+- **Rejected:** Two repos (more CI/config overhead), Turborepo/Nx (over-engineering for 2 apps).
+
+### TypeScript everywhere, strict mode (frontend AND backend)
+- **What:** Backend is TypeScript compiled with `tsc` (strict: true); frontend is Next.js + TS. Dev runs via `tsx watch`, production via `node dist/server.js`.
+- **Why:** Single language across the stack; strict mode catches a whole class of bugs; easier to share plan-limit/API types later. Also the answer I want to give if asked "why TypeScript on the backend too".
+- **Trade-off:** A build step on Render (`npm run build` → `tsc`) vs plain `node`. Small, standard.
+- **Rejected:** JavaScript backend (faster to write, but weaker contracts for a graded assessment).
+
+### Backend: Express + Mongoose (not NestJS/Fastify)
+- **What:** Plain Express with `routes → (later) services → models` layering, TypeScript source.
+- **Why:** Assignment specifies "layered routes → services → data". Express is what the stack asks for and easiest to explain line-by-line.
+- **Trade-off:** Manual validation/error handling instead of NestJS decorators/guards. More boilerplate, but transparent.
+- **Rejected:** NestJS (steeper learning curve for a 1.5y dev, more magic), Fastify (fine, but Express is the named stack).
+
+### MongoDB Atlas M0 for BOTH local dev and production
+- **What:** One Atlas free cluster; local `.env` points at it with a `flowpilot-dev` DB name, Render uses `flowpilot` (prod).
+- **Why:** No local MongoDB install needed; single source of truth; Atlas M0 is free forever.
+- **Trade-off:** Local dev has ~50-150ms network latency per query vs localhost. Fine for this app.
+- **Rejected:** `mongodb-memory-server` (flaky on Windows/OneDrive, extra dep), local mongod (install friction for reviewers).
+
+### JWT: short-lived access token + rotating refresh token in httpOnly cookie (planned, Step 2)
+- **What:** Access token ~15min kept **in memory** on the frontend. Refresh token ~7d delivered as an **httpOnly + Secure + SameSite=Lax cookie**, rotated on every use, stored **hashed** on the user doc, revoked on logout.
+- **Why:** Rotation + reuse detection is an explicit requirement. httpOnly cookie means JS (and XSS) can never read the refresh token — the main reason not to use localStorage (documented in SECURITY.md). Access token in memory limits exposure window.
+- **Trade-off:** Cookie auth needs `credentials: 'include'` + CORS `credentials: true` and same-site-aware deployment (Vercel→Render is cross-site → SameSite=None;Secure may be needed — will verify on deploy). Extra DB write per refresh. Negligible.
+- **Rejected:** Refresh token in localStorage (XSS steals it), single long-lived JWT (fails "revocable" requirement), sessions-only (assignment asks for JWT).
+
+### Background jobs: Agenda (Mongo-backed) — planned, Step 5
+- **What:** Agenda stores jobs in MongoDB; no Redis.
+- **Why:** Assignment names Agenda; Mongo already in stack → zero new infra on free tiers.
+- **Trade-off:** Agenda is less actively maintained than BullMQ; job throughput lower. Fine for audit scheduling.
+- **Rejected:** BullMQ + Redis (needs Redis Cloud free tier = another account + another failure mode), node-cron (no persistence → lost jobs on restart, fails "every run recorded" reliability).
+
+### Payments: mock billing provider behind a clean interface
+- **What:** `billing/provider.js` interface (`createCheckout`, `handleWebhook`) with a `MockProvider` implementation. Webhook = `POST /api/billing/webhook` with `X-Signature: HMAC-SHA256(body, MOCK_WEBHOOK_SECRET)`. Fake "Pay" button on frontend calls a mock checkout endpoint that fires the same webhook path.
+- **Why:** Razorpay test mode needs account + KYC-adjacent setup; assignment explicitly accepts a mock. HMAC-signed, idempotent webhook handlers are the actual graded skill — we implement them for real.
+- **Trade-off:** Not a "real" gateway. Mitigated: the interface boundary means Razorpay/Stripe can replace the provider without touching subscription state logic.
+- **Rejected:** Razorpay now (setup time in a 3-day window), Stripe (not in stack).
+
+### Email: mocked behind a Mailer interface
+- **What:** `providers/mailer.ts` interface (`sendPasswordReset(to, token)`). Dev implementation logs the reset link to the API console AND returns it in a clearly-labelled `demoResetLink` field in the forgot-password response (demo only, documented). Production swaps in Resend/SMTP behind the same interface.
+- **Why:** Password reset must exist and be testable end-to-end; no paid service allowed. Reset token itself is real: random 32-byte, SHA-256 hashed in DB, single-use, 30-minute expiry.
+- **Rejected:** Returning the token itself (would be a real security hole if copied to prod — we return a *link* only in non-production, gated by `NODE_ENV !== 'production'`).
+
+### AI: Gemini free tier behind an AiProvider interface, deterministic fallback
+- **What:** `providers/ai.ts` interface (`getSuggestions(reportJson)`). Gemini implementation activates when `GEMINI_API_KEY` is set; otherwise (or on API failure/rate-limit) a deterministic rule-based fallback generates suggestions from the report's own issues — same output shape, feature never breaks.
+- **Why:** Real AI in the demo when the key exists; mock keeps CI/local/reviewers-without-key working. Only the structured report JSON is sent — never raw HTML (assignment requirement, also cheaper/safer).
+- **Trade-off:** Fallback suggestions are template-y, not "intelligent" — acceptable; labelled in UI as fallback only if needed.
+- **Rejected:** Sending raw HTML (huge tokens, leaks page content), hard dependency on key (blocks dev/CI).
+
+### Deployment: Vercel (frontend) + Render free (backend)
+- **What:** Per assignment. Render free tier sleeps after 15min idle → first request ~50s cold start.
+- **Trade-off:** Cold starts acceptable for a demo/assessment; noted here honestly.
+- **Rejected:** Railway/Fly (also free-ish but Render is named in stack and simplest GitHub-connected deploy).
+
+### PageSpeed/Core Web Vitals: mocked
+- **What:** Audit report includes a `performance` category populated by a mock Lighthouse-style estimate (derived from response time + page size), clearly labelled.
+- **Why:** Real PSI API needs a Google API key + is slow/rate-limited; assignment marks it optional.
+- **Rejected:** Real PageSpeed Insights API (key needed, quota, latency in job).
+
+### Scoring: own simple rubric (details in Step 4)
+- **What:** Category scores (technical, SEO, accessibility, performance) each 0–100 from weighted checks; overall = weighted average. Fully deterministic, unit-tested.
+- **Why:** Assignment wants "simple scoring logic of our own, described in DECISIONS.md" — a transparent rubric is more defensible than an opaque formula.
+- **Rejected:** Lighthouse scores only (doesn't cover SEO/content checks we make ourselves).
+
+---
+
+### Plan limits & downgrade: server-side enforcement, never delete data
+- **What:** Every create/action (add website, run audit, request AI) checks the user's plan limits in the service layer — UI limits are cosmetic only. On downgrade: existing websites/data are kept read-only, sites beyond the new limit are **paused** (audits stop, data retained), new creates above the limit are rejected with a clear `PLAN_LIMIT` error. Nothing is deleted.
+- **Why:** Assignment requires server-side enforcement even via direct API calls, and the PDF's "pause all but the oldest website" rule. Keeping data respects users and is defensible in review.
+- **Rejected:** Deleting excess sites on downgrade (data loss, hostile UX), UI-only enforcement (trivially bypassed — the exact thing graders test).
+
+### Scope freeze
+- **What:** No features beyond the assignment PDF. Ideas get logged here as future work instead of built.
+- **Why:** 3-day deadline; polish/correctness of listed features beats extras.
+
+## Open items / TODO decisions
+- Refresh-token reuse → revoke whole token family: exact implementation in Step 2.
+- Business "priority in job queue" implementation — finalize in Step 5.
+- CORS_ORIGIN on Vercel↔Render is cross-site: verify whether SameSite=None;Secure is needed for the refresh cookie in Step 2/7.
