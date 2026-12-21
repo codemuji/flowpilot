@@ -35,6 +35,9 @@ Every meaningful choice, mock, and trade-off. Format: **what / why / trade-off /
 - **Why:** Rotation + reuse detection is an explicit requirement. httpOnly cookie means JS (and XSS) can never read the refresh token — the main reason not to use localStorage (documented in SECURITY.md). Access token in memory limits exposure window.
 - **Trade-off:** Cookie auth needs `credentials: 'include'` + CORS `credentials: true` and same-site-aware deployment (Vercel→Render is cross-site → SameSite=None;Secure may be needed — will verify on deploy). Extra DB write per refresh. Negligible.
 - **Rejected:** Refresh token in localStorage (XSS steals it), single long-lived JWT (fails "revocable" requirement), sessions-only (assignment asks for JWT).
+- **SameSite=None note:** frontend (vercel.app) and API (onrender.com) are different *sites*, so the refresh cookie needs `SameSite=None; Secure` in production or browsers silently drop it on cross-site requests. Local dev uses `SameSite=Lax` (no Secure needed on http://localhost). Env-based via `NODE_ENV`, verified on the live deployment.
+- **Rate limiting:** `express-rate-limit` (in-memory, per-IP, 20 req/15min) on signup/login/forgot/reset only — not on `/refresh` (legit frequent use) or `/logout`. Trade-off: in-memory is per-instance; single Render instance makes that fine. At scale → Redis-backed store.
+- **Admin stub:** `GET /api/admin/users` (requireAuth + requireAdmin) exists now to prove role enforcement; full admin panel in Step 8.
 
 ### Background jobs: Agenda (Mongo-backed) — planned, Step 5
 - **What:** Agenda stores jobs in MongoDB; no Redis.
