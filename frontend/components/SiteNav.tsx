@@ -15,6 +15,9 @@ export default function SiteNav() {
         {ready && user ? (
           <>
             <span className="hidden text-zinc-500 sm:inline">{user.email}</span>
+            <Link href="/billing" className="text-zinc-600 hover:text-zinc-900">
+              Billing
+            </Link>
             <Link
               href="/dashboard"
               className="rounded-lg bg-indigo-600 px-3 py-1.5 font-medium text-white hover:bg-indigo-700"

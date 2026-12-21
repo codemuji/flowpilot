@@ -41,6 +41,9 @@ export default function DashboardPage() {
           </div>
         </dl>
         <div className="mt-8 flex gap-3">
+          <Link href="/billing" className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">
+            Billing &amp; plan
+          </Link>
           <button
             onClick={logout}
             className="rounded-lg border border-zinc-300 px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50"

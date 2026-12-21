@@ -7,6 +7,7 @@ import connectDB, { isDbConnected } from './db/connect';
 import healthRoutes from './routes/health';
 import authRoutes from './routes/auth';
 import adminRoutes from './routes/admin';
+import billingRoutes from './routes/billing';
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -18,12 +19,19 @@ app.use(
     credentials: true,
   })
 );
-app.use(express.json({ limit: '1mb' }));
+// verify hook keeps the raw body for webhook HMAC verification
+app.use(express.json({
+  limit: '1mb',
+  verify: (req, _res, buf) => {
+    (req as Request & { rawBody?: string }).rawBody = buf.toString('utf8');
+  },
+}));
 app.use(cookieParser());
 
 app.use('/api/health', healthRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/billing', billingRoutes);
 
 app.use((req: Request, res: Response) => res.status(404).json({ error: 'Not found' }));
 

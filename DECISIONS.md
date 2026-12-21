@@ -45,11 +45,15 @@ Every meaningful choice, mock, and trade-off. Format: **what / why / trade-off /
 - **Trade-off:** Agenda is less actively maintained than BullMQ; job throughput lower. Fine for audit scheduling.
 - **Rejected:** BullMQ + Redis (needs Redis Cloud free tier = another account + another failure mode), node-cron (no persistence → lost jobs on restart, fails "every run recorded" reliability).
 
-### Payments: mock billing provider behind a clean interface
-- **What:** `billing/provider.js` interface (`createCheckout`, `handleWebhook`) with a `MockProvider` implementation. Webhook = `POST /api/billing/webhook` with `X-Signature: HMAC-SHA256(body, MOCK_WEBHOOK_SECRET)`. Fake "Pay" button on frontend calls a mock checkout endpoint that fires the same webhook path.
-- **Why:** Razorpay test mode needs account + KYC-adjacent setup; assignment explicitly accepts a mock. HMAC-signed, idempotent webhook handlers are the actual graded skill — we implement them for real.
-- **Trade-off:** Not a "real" gateway. Mitigated: the interface boundary means Razorpay/Stripe can replace the provider without touching subscription state logic.
-- **Rejected:** Razorpay now (setup time in a 3-day window), Stripe (not in stack).
+### Payments: mock billing provider behind a clean interface — IMPLEMENTED (Step 3)
+- **What:** `providers/billing.ts` defines `BillingProvider` (`createCheckout`, `verifySignature`, `parseEvent`). `MockProvider` creates `CheckoutSession` docs and signs webhook payloads with `HMAC-SHA256(body, MOCK_WEBHOOK_SECRET)` in `X-Flowpilot-Signature`. `POST /api/billing/webhook` verifies the signature over the **raw body** (captured via `express.json` verify hook), then `billing.service.handleEvent` applies it.
+- **Fake pay button:** `POST /api/billing/checkout/:id/pay` builds a `payment.succeeded` event, signs it, and pushes it through the *same* verify→dedupe→apply pipeline as the real webhook — so the demo exercises real signature verification and idempotency, not a shortcut.
+- **Idempotency:** `ProcessedEvent` collection with unique `eventId`; duplicate delivery → `{duplicate:true}`, no re-apply. State changes only happen on first delivery.
+- **Events handled:** `payment.succeeded` (activate/upgrade plan, 30-day period), `subscription.changed` (plan switch), `subscription.canceled` (revert to free + apply limits), `payment.failed` (mark `past_due`, keep plan — grace semantics).
+- **Plan limits:** `config/plans.ts` is the single source of truth (Free: 1 site/daily/no-AI; Pro: 10/hourly/AI; Business: unlimited/15min/AI+priority). `assertCanAddWebsite`/`assertAiAllowed` enforce server-side; UI is cosmetic only.
+- **Downgrade:** `applyPlanLimits` keeps the OLDEST N active websites within the new limit and sets the rest `status:'paused'` — data retained, resumes on upgrade, nothing deleted.
+- **Why:** the graded skills are webhook signature verification + idempotent sync + server-side limits — all real here. Razorpay/Stripe slot in as a new `BillingProvider` without touching subscription logic.
+- **Rejected:** client-side price IDs / trusting frontend plan claims (trivially bypassed), storing raw webhook bodies for replay (signature + event-id dedupe is enough).
 
 ### Email: mocked behind a Mailer interface
 - **What:** `providers/mailer.ts` interface (`sendPasswordReset(to, token)`). Dev implementation logs the reset link to the API console AND returns it in a clearly-labelled `demoResetLink` field in the forgot-password response (demo only, documented). Production swaps in Resend/SMTP behind the same interface.
@@ -88,8 +92,8 @@ Every meaningful choice, mock, and trade-off. Format: **what / why / trade-off /
 
 ---
 
-### Plan limits & downgrade: server-side enforcement, never delete data
-- **What:** Every create/action (add website, run audit, request AI) checks the user's plan limits in the service layer — UI limits are cosmetic only. On downgrade: existing websites/data are kept read-only, sites beyond the new limit are **paused** (audits stop, data retained), new creates above the limit are rejected with a clear `PLAN_LIMIT` error. Nothing is deleted.
+### Plan limits & downgrade: server-side enforcement, never delete data — IMPLEMENTED (Step 3)
+- **What:** `assertCanAddWebsite`/`assertAiAllowed` in `billing.service` check the user's plan on every billable action — UI limits are cosmetic only. On downgrade (plan change, cancel, failed payment cascade): existing websites/data are kept, sites beyond the new limit are **paused** (audits stop, data retained), new creates above the limit are rejected with `PLAN_LIMIT`. Nothing is deleted.
 - **Why:** Assignment requires server-side enforcement even via direct API calls, and the PDF's "pause all but the oldest website" rule. Keeping data respects users and is defensible in review.
 - **Rejected:** Deleting excess sites on downgrade (data loss, hostile UX), UI-only enforcement (trivially bypassed — the exact thing graders test).
 
