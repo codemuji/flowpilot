@@ -59,6 +59,12 @@ Every meaningful choice, mock, and trade-off. Format: **what / why / trade-off /
 - **Trade-off:** Fallback suggestions are template-y, not "intelligent" — acceptable; labelled in UI as fallback only if needed.
 - **Rejected:** Sending raw HTML (huge tokens, leaks page content), hard dependency on key (blocks dev/CI).
 
+### Build tooling: NodeNext + pinned TypeScript; build deps in `dependencies`
+- **What:** `module`/`moduleResolution: "NodeNext"` with CommonJS output (no `"type": "module"` in package.json). `typescript` pinned exactly to `5.7.2`. `typescript` + `@types/node|express|cors` live in `dependencies`, not `devDependencies`.
+- **Why:** Render's npm resolved a newer TypeScript via the `^` range where legacy `moduleResolution: "node"` (node10) is removed → build failed with TS5108. NodeNext matches Node.js runtime semantics and is the forward-compatible choice. Exact pin makes local/CI/Render compile identically. Build deps must be in `dependencies` because Render sets `NODE_ENV=production` → `npm install` skips devDependencies → `tsc` would have no `@types/*`.
+- **Trade-off:** `@types/*` and `typescript` ship in the production `node_modules` (unused at runtime). Cost is a few MB — irrelevant vs. a broken deploy.
+- **Rejected:** Full ESM migration (`"type": "module"`) — would force explicit `.js` extensions on every relative import; unnecessary churn in a 3-day build. `moduleResolution: "Bundler"` — meant for bundlers, not `tsc`→`node dist/` output.
+
 ### Deployment: Vercel (frontend) + Render free (backend)
 - **What:** Per assignment. Render free tier sleeps after 15min idle → first request ~50s cold start.
 - **Trade-off:** Cold starts acceptable for a demo/assessment; noted here honestly.
