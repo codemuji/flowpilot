@@ -65,9 +65,11 @@ Every meaningful choice, mock, and trade-off. Format: **what / why / trade-off /
 - **Trade-off:** `@types/*` and `typescript` ship in the production `node_modules` (unused at runtime). Cost is a few MB — irrelevant vs. a broken deploy.
 - **Rejected:** Full ESM migration (`"type": "module"`) — would force explicit `.js` extensions on every relative import; unnecessary churn in a 3-day build. `moduleResolution: "Bundler"` — meant for bundlers, not `tsc`→`node dist/` output.
 
-### Deployment: Vercel (frontend) + Render free (backend)
-- **What:** Per assignment. Render free tier sleeps after 15min idle → first request ~50s cold start.
-- **Trade-off:** Cold starts acceptable for a demo/assessment; noted here honestly.
+### Deployment: Vercel (frontend) + Render free (backend) — LIVE
+- **What:** Frontend on Vercel (root dir `frontend/`), backend on Render free web service (root dir `backend/`, build `npm install && npm run build`, start `npm start`), MongoDB Atlas M0. `NEXT_PUBLIC_API_URL` on Vercel points at the Render API; `CORS_ORIGIN` on Render allowlists the Vercel origin + `http://localhost:3000`.
+- **Live URLs:** Frontend https://frontend-eta-ashy-78.vercel.app · API https://flowpilot-api-oylg.onrender.com · `GET /api/health` verified returning `db:"connected"`.
+- **Secrets:** Production JWT access/refresh/webhook secrets are strong random values, distinct per purpose — never reused across concerns.
+- **Trade-off:** Render free tier sleeps after ~15min idle → first request takes ~30–60s cold start. Acceptable for a demo/assessment; `/api/health` exists partly so cold starts are diagnosable. Documented in README.
 - **Rejected:** Railway/Fly (also free-ish but Render is named in stack and simplest GitHub-connected deploy).
 
 ### PageSpeed/Core Web Vitals: mocked
