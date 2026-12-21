@@ -1,0 +1,19 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "lib": ["ES2022"],
+    "outDir": "dist",
+    "rootDir": ".",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "forceConsistentCasingInFileNames": true,
+    "declaration": false,
+    "sourceMap": true
+  },
+  "include": ["server.ts", "db/**/*.ts", "models/**/*.ts", "routes/**/*.ts", "services/**/*.ts", "middleware/**/*.ts", "jobs/**/*.ts", "config/**/*.ts", "utils/**/*.ts", "providers/**/*.ts"],
+  "exclude": ["node_modules", "dist", "tests"]
+}
