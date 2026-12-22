@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/AuthProvider";
 
 interface LatestRun {
@@ -31,6 +32,7 @@ function scoreColor(score: number | null) {
 
 export default function WebsitesPage() {
   const { ready, user, apiAuth } = useAuth();
+  const router = useRouter();
   const [sites, setSites] = useState<Website[]>([]);
   const [url, setUrl] = useState("");
   const [name, setName] = useState("");
@@ -54,6 +56,10 @@ export default function WebsitesPage() {
     setLoading(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
+
+  useEffect(() => {
+    if (ready && !user) router.replace("/login");
+  }, [ready, user, router]);
 
   useEffect(() => {
     if (!ready || !user) return;
@@ -146,7 +152,7 @@ export default function WebsitesPage() {
     else setError((r.data as { error?: string }).error || "Could not delete site");
   }
 
-  if (!ready || loading) {
+  if (!ready || !user || loading) {
     return (
       <main className="flex flex-1 items-center justify-center">
         <div className="h-8 w-8 animate-spin rounded-full border-2 border-zinc-300 border-t-indigo-600" />

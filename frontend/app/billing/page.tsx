@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/AuthProvider";
 
 interface PlanInfo {
@@ -33,6 +34,7 @@ function intervalLabel(minutes: number) {
 
 export default function BillingPage() {
   const { accessToken, ready, user, apiAuth } = useAuth();
+  const router = useRouter();
   const [sub, setSub] = useState<SubscriptionView | null>(null);
   const [plans, setPlans] = useState<PlanInfo[]>([]);
   const [checkout, setCheckout] = useState<{ sessionId: string; plan: string } | null>(null);
@@ -54,6 +56,10 @@ export default function BillingPage() {
     setLoading(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [accessToken]);
+
+  useEffect(() => {
+    if (ready && !user) router.replace("/login");
+  }, [ready, user, router]);
 
   useEffect(() => {
     if (!ready || !user) return;
@@ -94,7 +100,7 @@ export default function BillingPage() {
     else setError((r.data as { error?: string }).error || "Cancel failed");
   }
 
-  if (!ready || loading) {
+  if (!ready || !user || loading) {
     return (
       <main className="flex flex-1 items-center justify-center">
         <div className="h-8 w-8 animate-spin rounded-full border-2 border-zinc-300 border-t-indigo-600" />

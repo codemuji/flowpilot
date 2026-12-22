@@ -2,7 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useAuth } from "@/components/AuthProvider";
 
 interface CategoryScores {
@@ -108,6 +108,7 @@ export default function WebsiteDetailPage() {
 
 function WebsiteDetailInner() {
   const { id } = useParams<{ id: string }>();
+  const router = useRouter();
   const { ready, user, apiAuth } = useAuth();
   const [website, setWebsite] = useState<Website | null>(null);
   const [runs, setRuns] = useState<AuditRun[]>([]);
@@ -128,6 +129,10 @@ function WebsiteDetailInner() {
     setLoading(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, user?.id]);
+
+  useEffect(() => {
+    if (ready && !user) router.replace("/login");
+  }, [ready, user, router]);
 
   useEffect(() => {
     if (!ready || !user) return;
@@ -167,7 +172,7 @@ function WebsiteDetailInner() {
     }
   }
 
-  if (!ready || loading) {
+  if (!ready || !user || loading) {
     return (
       <main className="flex flex-1 items-center justify-center">
         <div className="h-8 w-8 animate-spin rounded-full border-2 border-zinc-300 border-t-indigo-600" />
