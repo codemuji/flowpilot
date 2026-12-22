@@ -135,17 +135,22 @@ async function runScheduledAudit({ website, scheduledFor, intervalMinutes }: Due
     if (!run) return;
     // A completed run for this slot needs no re-execution — nextRunAt
     // was already advanced by the run that finished it.
-    if (run.status === 'success') {
-      await Website.updateOne({ _id: website._id }, { $set: { lockedUntil: null } });
-      return;
+    if (run.status !== 'success') {
+      await executeAuditRun(run._id.toString(), { scheduledFor, intervalMinutes });
     }
-    await executeAuditRun(run._id.toString(), { scheduledFor, intervalMinutes });
   } finally {
-    // Safety net: if executeAuditRun somehow didn't clear the lock
-    // (e.g. it returned early), don't leave the site locked for 5 min.
+    // Self-healing advance: if the site is STILL overdue after everything
+    // above (crash mid-run, website deleted, early return), move
+    // nextRunAt forward once and release the lock. The `$lte: now`
+    // filter means a correctly-advanced nextRunAt is never dragged back.
+    // Without this a stuck site gets reclaimed every minute forever.
+    const intervalMs = intervalMinutes * 60_000;
+    const fromSchedule = new Date(scheduledFor.getTime() + intervalMs);
+    const nowMs = Date.now();
+    const nextRunAt = fromSchedule.getTime() > nowMs ? fromSchedule : new Date(nowMs + intervalMs);
     await Website.updateOne(
-      { _id: website._id, lockedUntil: { $gt: new Date() } },
-      { $set: { lockedUntil: null } }
+      { _id: website._id, nextRunAt: { $lte: new Date(nowMs) } },
+      { $set: { nextRunAt, lockedUntil: null } }
     ).catch(() => {});
   }
 }
