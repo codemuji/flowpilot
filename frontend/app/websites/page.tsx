@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { Spinner, Skeleton, ErrorBanner, ScorePill, StatusPill, btnPrimary, btnSecondary, btnSmall, inputCls } from "@/components/ui";
+import SiteAvatar from "@/components/SiteAvatar";
 
 interface LatestRun {
   _id: string;
@@ -150,7 +151,7 @@ export default function WebsitesPage() {
   if (!ready || (!apiDown && !user)) return <Spinner />;
 
   return (
-    <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8 sm:px-6 sm:py-10">
+    <main className="animate-fade-in mx-auto w-full max-w-3xl flex-1 px-4 py-8 sm:px-6 sm:py-10">
       <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">Websites</h1>
       <p className="mt-1 text-sm text-zinc-500">
         Add your live site — audits run automatically on your plan&apos;s schedule.
@@ -201,8 +202,10 @@ export default function WebsitesPage() {
             const run = site.latestRun;
             const busy = !!auditing[site._id];
             return (
-              <div key={site._id} className="rounded-xl border border-zinc-200 bg-white p-4 shadow-sm">
+              <div key={site._id} className="lift rounded-xl border border-zinc-200 bg-white p-4 shadow-sm">
                 <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="flex min-w-0 flex-1 items-start gap-3">
+                  <SiteAvatar url={site.url} name={site.name} size={36} />
                   <div className="min-w-0 flex-1">
                     {editing === site._id ? (
                       <div className="flex items-center gap-2">
@@ -230,6 +233,7 @@ export default function WebsitesPage() {
                         {site.nextRunAt && site.status === "active" && ` · next ${new Date(site.nextRunAt).toLocaleString()}`}
                       </span>
                     </div>
+                  </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     {run?.status === "success" && run.score != null && <ScorePill score={run.score} />}

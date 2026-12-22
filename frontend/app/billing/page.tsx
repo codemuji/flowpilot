@@ -113,7 +113,7 @@ export default function BillingPage() {
       : null;
 
   return (
-    <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6 sm:py-10">
+    <main className="animate-fade-in mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6 sm:py-10">
       <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">Billing &amp; plan</h1>
 
       {loading ? (

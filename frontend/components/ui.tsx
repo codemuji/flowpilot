@@ -58,20 +58,22 @@ export function scoreTone(score: number | null | undefined): "good" | "mid" | "b
   return "bad";
 }
 
-const scoreChip: Record<string, string> = {
-  good: "bg-emerald-50 text-emerald-700",
-  mid: "bg-amber-50 text-amber-700",
-  bad: "bg-red-50 text-red-700",
-  none: "bg-zinc-100 text-zinc-500",
+const scoreChip: Record<string, { chip: string; dot: string }> = {
+  good: { chip: "bg-emerald-50 text-emerald-700", dot: "bg-emerald-500" },
+  mid: { chip: "bg-amber-50 text-amber-700", dot: "bg-amber-500" },
+  bad: { chip: "bg-red-50 text-red-700", dot: "bg-red-500" },
+  none: { chip: "bg-zinc-100 text-zinc-500", dot: "bg-zinc-400" },
 };
 
 export function ScorePill({ score }: { score: number | null | undefined }) {
   const tone = scoreTone(score);
+  const s = scoreChip[tone];
   return (
     <span
-      className={`inline-flex items-center rounded-lg px-3 py-1.5 text-sm font-semibold ${scoreChip[tone]}`}
+      className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold ${s.chip}`}
       aria-label={score == null ? "No score yet" : `Score ${score} out of 100`}
     >
+      <span className={`h-1.5 w-1.5 rounded-full ${s.dot}`} aria-hidden="true" />
       {score == null ? "—" : `${score}/100`}
     </span>
   );

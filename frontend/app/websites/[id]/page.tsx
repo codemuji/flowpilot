@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { Spinner, ErrorBanner, btnPrimary } from "@/components/ui";
+import SiteAvatar from "@/components/SiteAvatar";
 
 interface CategoryScores {
   technical: number;
@@ -88,6 +89,34 @@ const severityStyle: Record<string, string> = {
   warning: "bg-amber-50 text-amber-700 border-amber-200",
   info: "bg-zinc-50 text-zinc-600 border-zinc-200",
 };
+
+const ringColor: Record<string, string> = {
+  good: "#10b981",
+  mid: "#f59e0b",
+  bad: "#ef4444",
+  none: "#d4d4d8",
+};
+
+/** Circular score gauge — conic-gradient ring, number overlaid in HTML
+ *  so it never rotates with the SVG. */
+function ScoreRing({ score }: { score: number | null }) {
+  const tone = score == null ? "none" : score >= 90 ? "good" : score >= 50 ? "mid" : "bad";
+  const pct = score == null ? 0 : Math.max(0, Math.min(100, score));
+  return (
+    <div className="relative h-28 w-28 shrink-0" role="img" aria-label={score == null ? "No score" : `Score ${score} out of 100`}>
+      <div
+        className="h-full w-full rounded-full"
+        style={{
+          background: `conic-gradient(${ringColor[tone]} ${pct}%, #e4e4e7 0)`,
+        }}
+      />
+      <div className="absolute inset-[10px] flex flex-col items-center justify-center rounded-full bg-white">
+        <span className={`text-2xl font-bold leading-none ${scoreColor(score ?? 0)}`}>{score ?? "—"}</span>
+        <span className="mt-0.5 text-[10px] font-medium uppercase tracking-wide text-zinc-400">score</span>
+      </div>
+    </div>
+  );
+}
 
 function LoadingSpinner() {
   return <Spinner />;
@@ -188,18 +217,21 @@ function WebsiteDetailInner() {
   if (!website) return null;
 
   return (
-    <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8 sm:px-6 sm:py-10">
+    <main className="animate-fade-in mx-auto w-full max-w-3xl flex-1 px-4 py-8 sm:px-6 sm:py-10">
       <Link href="/websites" className="text-sm text-zinc-500 hover:text-zinc-700">← Websites</Link>
 
       <div className="mt-3 flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="truncate text-2xl font-semibold text-zinc-900">{website.name || website.url}</h1>
-          <p className="truncate text-sm text-zinc-500">{website.url}</p>
-          <p className="mt-1 text-xs text-zinc-400">
-            {website.status === "paused" && <span className="font-medium text-amber-600">paused · </span>}
-            {website.lastAuditAt ? `last audit ${new Date(website.lastAuditAt).toLocaleString()}` : "never audited"}
-            {website.nextRunAt && website.status === "active" && ` · next scheduled ${new Date(website.nextRunAt).toLocaleString()}`}
-          </p>
+        <div className="flex min-w-0 items-start gap-3">
+          <SiteAvatar url={website.url} name={website.name} size={44} />
+          <div className="min-w-0">
+            <h1 className="truncate text-2xl font-semibold tracking-tight text-zinc-900">{website.name || website.url}</h1>
+            <p className="truncate text-sm text-zinc-500">{website.url}</p>
+            <p className="mt-1 text-xs text-zinc-400">
+              {website.status === "paused" && <span className="font-medium text-amber-600">paused · </span>}
+              {website.lastAuditAt ? `last audit ${new Date(website.lastAuditAt).toLocaleString()}` : "never audited"}
+              {website.nextRunAt && website.status === "active" && ` · next scheduled ${new Date(website.nextRunAt).toLocaleString()}`}
+            </p>
+          </div>
         </div>
         <button
           onClick={auditNow}
@@ -216,16 +248,17 @@ function WebsiteDetailInner() {
       {latest ? (
         <section className="mt-6 rounded-xl border border-zinc-200 bg-white p-5 shadow-sm">
           <div className="flex flex-wrap items-center gap-6">
-            <div>
-              <p className="text-sm text-zinc-500">Latest score</p>
-              {latest.status === "success" && latest.score != null ? (
-                <p className={`text-4xl font-bold ${scoreColor(latest.score)}`}>{latest.score}<span className="text-lg text-zinc-400">/100</span></p>
-              ) : latest.status === "failed" ? (
-                <p className="text-lg font-semibold text-red-600">Failed</p>
+            <div className="flex flex-col items-center gap-2">
+              {latest.status === "success" ? (
+                <ScoreRing score={latest.score} />
               ) : (
-                <p className="text-lg font-semibold text-zinc-500">{latest.status}…</p>
+                <div className="flex h-28 w-28 items-center justify-center">
+                  <p className={`text-lg font-semibold ${latest.status === "failed" ? "text-red-600" : "text-zinc-500"}`}>
+                    {latest.status === "failed" ? "Failed" : `${latest.status}…`}
+                  </p>
+                </div>
               )}
-              <p className="mt-1 text-xs text-zinc-400">
+              <p className="text-xs text-zinc-400">
                 {new Date(latest.createdAt).toLocaleString()} ·{" "}
                 <span className={latest.trigger === "schedule" ? "text-indigo-600" : "text-zinc-500"}>
                   {latest.trigger === "schedule" ? "scheduled" : "manual"}
@@ -233,14 +266,17 @@ function WebsiteDetailInner() {
               </p>
             </div>
             {report && (
-              <div className="min-w-0 flex-1 space-y-2">
+              <div className="min-w-0 flex-1 space-y-2.5">
                 {CATEGORIES.map(({ key, label }) => (
                   <div key={key} className="flex items-center gap-3">
                     <span className="w-24 shrink-0 text-xs text-zinc-500">{label}</span>
                     <div className="h-2 flex-1 overflow-hidden rounded-full bg-zinc-100">
-                      <div className={`h-full rounded-full ${barColor(report.categoryScores[key])}`} style={{ width: `${report.categoryScores[key]}%` }} />
+                      <div
+                        className={`h-full rounded-full transition-[width] duration-700 ease-snappy ${barColor(report.categoryScores[key])}`}
+                        style={{ width: `${report.categoryScores[key]}%` }}
+                      />
                     </div>
-                    <span className="w-8 text-right text-xs font-medium text-zinc-600">{report.categoryScores[key]}</span>
+                    <span className="w-8 text-right text-xs font-medium tabular-nums text-zinc-600">{report.categoryScores[key]}</span>
                   </div>
                 ))}
               </div>

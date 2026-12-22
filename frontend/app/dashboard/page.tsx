@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import { Spinner, Skeleton, ErrorBanner, ScorePill, StatusPill, Card, btnPrimary, btnSecondary } from "@/components/ui";
+import SiteAvatar from "@/components/SiteAvatar";
 
 interface SubscriptionView {
   plan: string;
@@ -59,7 +60,7 @@ export default function DashboardPage() {
   if (!ready || (!apiDown && !user)) return <Spinner />;
 
   return (
-    <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6 sm:py-10">
+    <main className="animate-fade-in mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6 sm:py-10">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">Dashboard</h1>
@@ -131,9 +132,11 @@ export default function DashboardPage() {
                   <Link
                     key={site._id}
                     href={`/websites/${site._id}`}
-                    className="pressable flex items-center justify-between gap-3 rounded-xl border border-zinc-200 bg-white p-4 shadow-sm hover:border-indigo-300"
+                    className="pressable lift flex items-center justify-between gap-3 rounded-xl border border-zinc-200 bg-white p-4 shadow-sm hover:border-indigo-300"
                   >
-                    <div className="min-w-0">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <SiteAvatar url={site.url} name={site.name} size={36} />
+                      <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         <p className="truncate font-medium text-zinc-900">{site.name || site.url}</p>
                         <StatusPill status={site.status} />
@@ -144,6 +147,7 @@ export default function DashboardPage() {
                           next audit {new Date(site.nextRunAt).toLocaleString()}
                         </p>
                       )}
+                      </div>
                     </div>
                     {site.latestRun?.status === "failed" ? (
                       <span className="inline-flex items-center rounded-lg bg-red-50 px-3 py-1.5 text-sm font-semibold text-red-700">failed</span>

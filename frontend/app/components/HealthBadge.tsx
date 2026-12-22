@@ -64,11 +64,14 @@ export default function HealthBadge() {
 
   const dbOk = health.db === "connected";
   return (
-    <div className="flex items-center gap-3 rounded-lg border border-zinc-200 bg-white px-4 py-2 text-sm shadow-sm">
-      <span className={`h-2.5 w-2.5 rounded-full ${health.ok ? "bg-green-500" : "bg-red-500"}`} />
-      <span className="text-zinc-700">API {health.ok ? "online" : "degraded"}</span>
-      <span className="text-zinc-300">|</span>
-      <span className={dbOk ? "text-zinc-700" : "text-amber-600"}>
+    <div className="inline-flex items-center gap-3 rounded-full border border-zinc-200 bg-white px-4 py-2 text-sm shadow-sm">
+      <span className="relative flex h-2.5 w-2.5" aria-hidden="true">
+        <span className={`absolute inline-flex h-full w-full rounded-full ${health.ok ? "bg-emerald-400" : "bg-red-400"} animate-ping opacity-60`} />
+        <span className={`relative inline-flex h-2.5 w-2.5 rounded-full ${health.ok ? "bg-emerald-500" : "bg-red-500"}`} />
+      </span>
+      <span className="font-medium text-zinc-700">API {health.ok ? "online" : "degraded"}</span>
+      <span className="text-zinc-300" aria-hidden="true">|</span>
+      <span className={dbOk ? "text-zinc-500" : "font-medium text-amber-600"}>
         Database {health.db}
       </span>
     </div>

@@ -54,33 +54,42 @@ export default function Home() {
     <div className="flex flex-1 flex-col">
       {/* Hero */}
       <main className="flex flex-1 flex-col">
-        <section className="mx-auto flex w-full max-w-5xl flex-col items-center gap-6 px-6 pt-16 pb-12 text-center sm:pt-24">
-          <span className="rounded-full bg-indigo-100 px-4 py-1.5 text-sm font-medium text-indigo-700">
-            Website audits on autopilot
-          </span>
-          <h1 className="max-w-3xl text-4xl font-semibold tracking-tight text-zinc-900 sm:text-6xl">
-            Know your site&apos;s health — without checking it yourself.
-          </h1>
-          <p className="max-w-2xl text-lg text-zinc-600 sm:text-xl">
-            FlowPilot crawls your pages on a schedule, scores technical health, SEO,
-            accessibility and performance, then tells you exactly what to fix — with
-            AI suggestions on paid plans.
-          </p>
-          <div className="mt-2 flex flex-wrap items-center justify-center gap-3">
-            <Link
-              href="/signup"
-              className="inline-flex min-h-11 items-center rounded-lg bg-indigo-600 px-6 py-3 text-base font-medium text-white shadow-sm hover:bg-indigo-700"
-            >
-              Start free — no card required
-            </Link>
-            <Link
-              href="/login"
-              className="inline-flex min-h-11 items-center rounded-lg border border-zinc-300 px-6 py-3 text-base font-medium text-zinc-700 hover:bg-zinc-50"
-            >
-              Log in
-            </Link>
+        <section className="relative overflow-hidden">
+          {/* Soft indigo→violet wash behind the hero — depth without noise. */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_50%_at_50%_0%,rgb(99_102_241/0.10),transparent_70%),radial-gradient(40%_35%_at_80%_10%,rgb(219_39_119/0.07),transparent_70%)]"
+          />
+          <div className="relative mx-auto flex w-full max-w-5xl flex-col items-center gap-6 px-6 pt-16 pb-12 text-center sm:pt-24">
+            <span className="animate-fade-up rounded-full border border-indigo-200 bg-white/80 px-4 py-1.5 text-sm font-medium text-indigo-700 shadow-sm backdrop-blur">
+              Website audits on autopilot
+            </span>
+            <h1 className="animate-fade-up max-w-3xl text-4xl font-semibold tracking-tight text-zinc-900 sm:text-6xl [animation-delay:80ms]">
+              Know your site&apos;s health — <span className="text-gradient">without checking it yourself.</span>
+            </h1>
+            <p className="animate-fade-up max-w-2xl text-lg text-zinc-600 sm:text-xl [animation-delay:160ms]">
+              FlowPilot crawls your pages on a schedule, scores technical health, SEO,
+              accessibility and performance, then tells you exactly what to fix — with
+              AI suggestions on paid plans.
+            </p>
+            <div className="animate-fade-up mt-2 flex flex-wrap items-center justify-center gap-3 [animation-delay:240ms]">
+              <Link
+                href="/signup"
+                className="pressable inline-flex min-h-11 items-center rounded-lg bg-indigo-600 px-6 py-3 text-base font-medium text-white shadow-[0_8px_24px_-8px_rgb(79_70_229/0.6)] hover:bg-indigo-700"
+              >
+                Start free — no card required
+              </Link>
+              <Link
+                href="/login"
+                className="pressable inline-flex min-h-11 items-center rounded-lg border border-zinc-300 bg-white/70 px-6 py-3 text-base font-medium text-zinc-700 backdrop-blur hover:bg-white"
+              >
+                Log in
+              </Link>
+            </div>
+            <div className="animate-fade-up [animation-delay:320ms]">
+              <HealthBadge />
+            </div>
           </div>
-          <HealthBadge />
         </section>
 
         {/* How it works */}
@@ -88,13 +97,17 @@ export default function Home() {
           <div className="mx-auto w-full max-w-5xl px-6 py-14">
             <h2 className="text-center text-2xl font-semibold text-zinc-900">How it works</h2>
             <div className="mt-8 grid gap-6 sm:grid-cols-3">
-              {STEPS.map((s) => (
-                <div key={s.n} className="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-100 text-sm font-bold text-indigo-700">
+              {STEPS.map((s, i) => (
+                <div
+                  key={s.n}
+                  className="lift animate-fade-up rounded-xl border border-zinc-200 bg-white p-5 shadow-sm [animation-delay:60ms]"
+                  style={{ animationDelay: `${60 + i * 90}ms` }}
+                >
+                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-sm font-bold text-white shadow-sm">
                     {s.n}
                   </span>
                   <h3 className="mt-3 font-semibold text-zinc-900">{s.title}</h3>
-                  <p className="mt-1 text-sm text-zinc-600">{s.body}</p>
+                  <p className="mt-1 text-sm leading-relaxed text-zinc-600">{s.body}</p>
                 </div>
               ))}
             </div>
@@ -108,12 +121,15 @@ export default function Home() {
             Every plan includes the full audit engine — paid plans add frequency, sites and AI.
           </p>
           <div className="mt-8 grid gap-6 sm:grid-cols-3">
-            {PLANS.map((p) => (
+            {PLANS.map((p, i) => (
               <div
                 key={p.name}
-                className={`flex flex-col rounded-xl border p-6 shadow-sm ${
-                  p.highlight ? "border-indigo-400 bg-indigo-50/50 ring-1 ring-indigo-300" : "border-zinc-200 bg-white"
+                className={`lift animate-fade-up flex flex-col rounded-xl border p-6 shadow-sm ${
+                  p.highlight
+                    ? "border-indigo-400 bg-gradient-to-b from-indigo-50/80 to-white ring-1 ring-indigo-300"
+                    : "border-zinc-200 bg-white"
                 }`}
+                style={{ animationDelay: `${80 + i * 90}ms` }}
               >
                 <div className="flex items-baseline justify-between">
                   <h3 className="font-semibold text-zinc-900">{p.name}</h3>
@@ -138,10 +154,10 @@ export default function Home() {
                 </ul>
                 <Link
                   href={p.href}
-                  className={`mt-6 inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-2.5 text-sm font-medium ${
+                  className={`pressable mt-6 inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-2.5 text-sm font-medium ${
                     p.highlight
-                      ? "bg-indigo-600 text-white hover:bg-indigo-700"
-                      : "border border-zinc-300 text-zinc-700 hover:bg-zinc-50"
+                      ? "bg-indigo-600 text-white shadow-[0_8px_20px_-8px_rgb(79_70_229/0.6)] hover:bg-indigo-700"
+                      : "border border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-50"
                   }`}
                 >
                   {p.cta}
