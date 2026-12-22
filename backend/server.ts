@@ -20,9 +20,17 @@ const PORT = process.env.PORT || 5000;
 app.set('trust proxy', 1);
 
 app.use(helmet());
+// Vercel preview deploys get per-deployment hostnames like
+// frontend-abc123-codemuji.vercel.app. Scoped to the -codemuji team
+// suffix — a bare *.vercel.app would let any stranger's deployment
+// call this API with credentials.
+const vercelPreviewOrigin = /^https:\/\/[a-z0-9-]+-codemuji\.vercel\.app$/;
 app.use(
   cors({
-    origin: (process.env.CORS_ORIGIN || 'http://localhost:3000').split(','),
+    origin: [
+      ...(process.env.CORS_ORIGIN || 'http://localhost:3000').split(','),
+      vercelPreviewOrigin,
+    ],
     credentials: true,
   })
 );

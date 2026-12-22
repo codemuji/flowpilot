@@ -74,7 +74,7 @@ cd ../frontend && npm install && npm run dev  # web on :3000
 |---|---|---|---|
 | `MONGODB_URI` | backend | Atlas connection string | `mongodb+srv://user:pass@cluster.mongodb.net/flowpilot-dev` |
 | `PORT` | backend | API port (Render sets it) | `5000` |
-| `CORS_ORIGIN` | backend | Comma-separated allowed origins | `http://localhost:3000,https://frontend-….vercel.app` |
+| `CORS_ORIGIN` | backend | Comma-separated allowed origins; Vercel preview URLs (`*-codemuji.vercel.app`) are always allowed | `http://localhost:3000,https://frontend-….vercel.app` |
 | `JWT_ACCESS_SECRET` | backend | Signs 15-min access tokens | random 48+ chars |
 | `JWT_REFRESH_SECRET` | backend | Reserved for refresh-token HMAC | random 48+ chars |
 | `JWT_ACCESS_TTL` / `JWT_REFRESH_TTL` | backend | Token lifetimes | `15m` / `7d` |
