@@ -15,6 +15,8 @@ interface AuthContextValue {
   user: SessionUser | null;
   accessToken: string | null;
   ready: boolean;
+  /** True when the API can't be reached (network/5xx) — NOT a logged-out state. */
+  apiDown: boolean;
   login: (email: string, password: string) => Promise<{ ok: boolean; error?: string }>;
   signup: (
     name: string,
@@ -46,10 +48,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<SessionUser | null>(null);
   const [accessToken, setAccessToken] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
+  const [apiDown, setApiDown] = useState(false);
   // Refs so apiAuth always sees the freshest token/user without re-creating.
   const tokenRef = useRef<string | null>(null);
   const userRef = useRef<SessionUser | null>(null);
-  const refreshingRef = useRef(false);
+  // Dedupe concurrent refreshes through the in-flight promise itself.
+  const refreshPromiseRef = useRef<Promise<RefreshResult> | null>(null);
 
   // Refs mirror state for apiAuth's event-handler reads — synced in an
   // effect, never written during render (react-hooks/refs rule).
@@ -58,20 +62,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     userRef.current = user;
   }, [accessToken, user]);
 
-  async function doRefresh(): Promise<string | null> {
-    if (refreshingRef.current) return tokenRef.current; // dedupe concurrent 401s
-    refreshingRef.current = true;
-    try {
-      const r = await api<{ accessToken: string }>("/auth/refresh", { method: "POST" });
-      if (r.ok) {
-        setAccessToken(r.data.accessToken);
-        tokenRef.current = r.data.accessToken;
-        return r.data.accessToken;
-      }
-      return null;
-    } finally {
-      refreshingRef.current = false;
+  interface RefreshResult {
+    token: string | null;
+    /** True only for network failure / 5xx — a dead session is NOT unreachable. */
+    unreachable: boolean;
+  }
+
+  function doRefresh(): Promise<RefreshResult> {
+    if (!refreshPromiseRef.current) {
+      refreshPromiseRef.current = (async (): Promise<RefreshResult> => {
+        const r = await api<{ accessToken: string }>("/auth/refresh", { method: "POST" });
+        if (r.ok) {
+          setAccessToken(r.data.accessToken);
+          tokenRef.current = r.data.accessToken;
+          setApiDown(false);
+          return { token: r.data.accessToken, unreachable: false };
+        }
+        // 401/403 = session definitively dead. status 0 (network) or 5xx = API down.
+        return { token: null, unreachable: r.status === 0 || r.status >= 500 };
+      })().finally(() => {
+        refreshPromiseRef.current = null;
+      });
     }
+    return refreshPromiseRef.current;
   }
 
   function forceLogout() {
@@ -86,14 +99,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Silent session restore: the httpOnly refresh cookie lets us mint a
     // new access token without the user re-logging in.
     (async () => {
-      const token = await doRefresh();
-      if (token) {
+      const { token, unreachable } = await doRefresh();
+      if (unreachable) {
+        // API is down — not a logged-out state. Pages show "unreachable"
+        // instead of bouncing to /login; the next successful call clears it.
+        setApiDown(true);
+      } else if (token) {
         const me = await api<SessionUser>("/auth/me", {
           headers: { Authorization: `Bearer ${token}` },
         });
         if (me.ok) setUser(me.data);
-        else forceLogout();
+        else forceLogout(); // reachable API + dead session → silent login redirect
       }
+      // token null + reachable = no/expired session → stay null; page
+      // guards redirect to /login silently. No error is surfaced.
       setReady(true);
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -114,10 +133,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
 
     let res = await call(tokenRef.current);
-    if (res.status === 401 && userRef.current) {
-      // Access token expired — exactly one refresh attempt, then retry once.
-      const fresh = await doRefresh();
+    if (res.status === 0 || res.status >= 500) setApiDown(true);
+    if (res.status === 401) {
+      // Access token missing/expired — exactly one refresh attempt, then
+      // retry once. A definitive 401 from refresh = dead session → silent
+      // logout; unreachable = API down → surface it, never log out.
+      const { token: fresh, unreachable } = await doRefresh();
+      if (unreachable) {
+        setApiDown(true);
+        return {
+          ok: false,
+          status: 0,
+          data: { error: "Backend unreachable — it may be waking up, try again" } as T,
+        };
+      }
       if (fresh) {
+        if (!userRef.current) {
+          // Session restored after an apiDown bootstrap — hydrate the user.
+          const me = await api<SessionUser>("/auth/me", {
+            headers: { Authorization: `Bearer ${fresh}` },
+          });
+          if (me.ok) {
+            setUser(me.data);
+            userRef.current = me.data;
+          }
+        }
         res = await call(fresh);
         if (res.status === 401) forceLogout();
       } else {
@@ -162,7 +202,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, accessToken, ready, login, signup, logout, apiAuth }}>
+    <AuthContext.Provider value={{ user, accessToken, ready, apiDown, login, signup, logout, apiAuth }}>
       {children}
     </AuthContext.Provider>
   );

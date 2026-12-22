@@ -31,7 +31,7 @@ function scoreColor(score: number | null) {
 }
 
 export default function WebsitesPage() {
-  const { ready, user, apiAuth } = useAuth();
+  const { ready, user, apiDown, apiAuth } = useAuth();
   const router = useRouter();
   const [sites, setSites] = useState<Website[]>([]);
   const [url, setUrl] = useState("");
@@ -58,11 +58,11 @@ export default function WebsitesPage() {
   }, [user?.id]);
 
   useEffect(() => {
-    if (ready && !user) router.replace("/login");
-  }, [ready, user, router]);
+    if (ready && !user && !apiDown) router.replace("/login");
+  }, [ready, user, apiDown, router]);
 
   useEffect(() => {
-    if (!ready || !user) return;
+    if (!ready || (!user && !apiDown)) return;
     // Defer so load()'s setState never runs synchronously in the effect.
     const t = setTimeout(() => void load(), 0);
     return () => clearTimeout(t);

@@ -2,27 +2,62 @@
 
 import { useEffect, useState } from "react";
 
-type Health = { ok: boolean; service: string; db: string } | { error: string };
+type Health = { ok: boolean; service: string; db: string };
+
+/**
+ * Render free tier sleeps after ~15min idle — the first request takes
+ * ~50s. A single-shot fetch shows a scary "unreachable" during every
+ * cold start, so we retry a few times and say "waking up" instead.
+ */
+const MAX_ATTEMPTS = 4;
+const RETRY_MS = 12_000;
 
 export default function HealthBadge() {
   const [health, setHealth] = useState<Health | null>(null);
+  const [failedOnce, setFailedOnce] = useState(false);
+  const [gaveUp, setGaveUp] = useState(false);
 
   useEffect(() => {
     const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
-    fetch(`${apiUrl}/api/health`)
-      .then((r) => r.json())
-      .then(setHealth)
-      .catch(() => setHealth({ error: "API unreachable" }));
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout>;
+
+    async function check(n: number) {
+      try {
+        const res = await fetch(`${apiUrl}/api/health`);
+        const data = (await res.json()) as Health;
+        if (!cancelled) setHealth(data);
+      } catch {
+        if (cancelled) return;
+        setFailedOnce(true);
+        if (n < MAX_ATTEMPTS - 1) {
+          timer = setTimeout(() => check(n + 1), RETRY_MS);
+        } else {
+          setGaveUp(true);
+        }
+      }
+    }
+    check(0);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, []);
 
-  if (!health) {
-    return <div className="h-10 w-64 animate-pulse rounded-lg bg-zinc-200" />;
-  }
-
-  if ("error" in health) {
+  if (gaveUp) {
     return (
       <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-700">
-        Backend: {health.error}
+        Backend: API unreachable
+      </div>
+    );
+  }
+
+  if (!health) {
+    return (
+      <div className="rounded-lg border border-zinc-200 bg-zinc-50 px-4 py-2 text-sm text-zinc-500">
+        {failedOnce
+          ? "Backend: waking up (free tier cold start ~50s)…"
+          : "Backend: checking…"}
       </div>
     );
   }

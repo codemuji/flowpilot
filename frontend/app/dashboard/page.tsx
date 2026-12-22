@@ -24,7 +24,7 @@ interface WebsiteItem {
 }
 
 export default function DashboardPage() {
-  const { user, ready, logout, apiAuth } = useAuth();
+  const { user, ready, apiDown, logout, apiAuth } = useAuth();
   const router = useRouter();
   const [sub, setSub] = useState<SubscriptionView | null>(null);
   const [sites, setSites] = useState<WebsiteItem[]>([]);
@@ -32,8 +32,8 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (ready && !user) router.replace("/login");
-  }, [ready, user, router]);
+    if (ready && !user && !apiDown) router.replace("/login");
+  }, [ready, user, apiDown, router]);
 
   const load = useCallback(async () => {
     const [s, w] = await Promise.all([
@@ -48,7 +48,7 @@ export default function DashboardPage() {
   }, [user?.id]);
 
   useEffect(() => {
-    if (!ready || !user) return;
+    if (!ready || (!user && !apiDown)) return;
     const t = setTimeout(() => void load(), 0);
     return () => clearTimeout(t);
   }, [ready, user, load]);

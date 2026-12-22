@@ -109,7 +109,7 @@ export default function WebsiteDetailPage() {
 function WebsiteDetailInner() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
-  const { ready, user, apiAuth } = useAuth();
+  const { ready, user, apiDown, apiAuth } = useAuth();
   const [website, setWebsite] = useState<Website | null>(null);
   const [runs, setRuns] = useState<AuditRun[]>([]);
   const [error, setError] = useState("");
@@ -131,11 +131,11 @@ function WebsiteDetailInner() {
   }, [id, user?.id]);
 
   useEffect(() => {
-    if (ready && !user) router.replace("/login");
-  }, [ready, user, router]);
+    if (ready && !user && !apiDown) router.replace("/login");
+  }, [ready, user, apiDown, router]);
 
   useEffect(() => {
-    if (!ready || !user) return;
+    if (!ready || (!user && !apiDown)) return;
     const t = setTimeout(() => void load(), 0);
     return () => clearTimeout(t);
   }, [ready, user, load]);

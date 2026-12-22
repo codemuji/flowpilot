@@ -33,7 +33,7 @@ function intervalLabel(minutes: number) {
 }
 
 export default function BillingPage() {
-  const { accessToken, ready, user, apiAuth } = useAuth();
+  const { accessToken, ready, user, apiDown, apiAuth } = useAuth();
   const router = useRouter();
   const [sub, setSub] = useState<SubscriptionView | null>(null);
   const [plans, setPlans] = useState<PlanInfo[]>([]);
@@ -58,11 +58,11 @@ export default function BillingPage() {
   }, [accessToken]);
 
   useEffect(() => {
-    if (ready && !user) router.replace("/login");
-  }, [ready, user, router]);
+    if (ready && !user && !apiDown) router.replace("/login");
+  }, [ready, user, apiDown, router]);
 
   useEffect(() => {
-    if (!ready || !user) return;
+    if (!ready || (!user && !apiDown)) return;
     const t = setTimeout(() => void load(), 0);
     return () => clearTimeout(t);
   }, [ready, user, load]);

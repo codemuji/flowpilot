@@ -17,7 +17,7 @@ interface AdminUser {
 }
 
 export default function AdminPage() {
-  const { ready, user, apiAuth } = useAuth();
+  const { ready, user, apiDown, apiAuth } = useAuth();
   const router = useRouter();
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [loading, setLoading] = useState(true);
@@ -38,13 +38,19 @@ export default function AdminPage() {
 
   useEffect(() => {
     if (!ready) return;
+    // API unreachable ≠ logged out — run load() so the page shows the
+    // "unreachable" error instead of bouncing to /login.
+    if (apiDown) {
+      const t = setTimeout(() => void load(), 0);
+      return () => clearTimeout(t);
+    }
     if (!user) router.replace("/login");
     else if (user.role !== "admin") router.replace("/dashboard");
     else {
       const t = setTimeout(() => void load(), 0);
       return () => clearTimeout(t);
     }
-  }, [ready, user, router, load]);
+  }, [ready, user, apiDown, router, load]);
 
   async function toggle(u: AdminUser) {
     if (u.id === user?.id) return;
