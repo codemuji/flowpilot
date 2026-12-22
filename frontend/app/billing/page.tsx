@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { api } from "@/lib/api";
 import { useAuth } from "@/components/AuthProvider";
 
 interface PlanInfo {
@@ -33,25 +32,25 @@ function intervalLabel(minutes: number) {
 }
 
 export default function BillingPage() {
-  const { accessToken, ready, user } = useAuth();
+  const { accessToken, ready, user, apiAuth } = useAuth();
   const [sub, setSub] = useState<SubscriptionView | null>(null);
   const [plans, setPlans] = useState<PlanInfo[]>([]);
   const [checkout, setCheckout] = useState<{ sessionId: string; plan: string } | null>(null);
   const [error, setError] = useState("");
+  const [loadError, setLoadError] = useState("");
   const [loading, setLoading] = useState(true);
   const [paying, setPaying] = useState(false);
-
-  const headers = { Authorization: `Bearer ${accessToken}` };
 
   const load = useCallback(async () => {
     if (!accessToken) return;
     setLoading(true);
     const [s, p] = await Promise.all([
-      api<SubscriptionView>("/billing/subscription", { headers }),
-      api<{ plans: PlanInfo[] }>("/billing/plans", { headers }),
+      apiAuth<SubscriptionView>("/billing/subscription"),
+      apiAuth<{ plans: PlanInfo[] }>("/billing/plans"),
     ]);
     if (s.ok) setSub(s.data);
     if (p.ok) setPlans(p.data.plans);
+    setLoadError(s.ok || p.ok ? "" : "Could not load billing info — check your connection and retry.");
     setLoading(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [accessToken]);
@@ -62,9 +61,8 @@ export default function BillingPage() {
 
   async function startCheckout(plan: string) {
     setError("");
-    const r = await api<{ sessionId: string }>("/billing/checkout", {
+    const r = await apiAuth<{ sessionId: string }>("/billing/checkout", {
       method: "POST",
-      headers,
       body: JSON.stringify({ plan }),
     });
     if (r.ok) setCheckout({ sessionId: r.data.sessionId, plan });
@@ -75,9 +73,8 @@ export default function BillingPage() {
     if (!checkout) return;
     setPaying(true);
     setError("");
-    const r = await api(`/billing/checkout/${checkout.sessionId}/pay`, {
+    const r = await apiAuth(`/billing/checkout/${checkout.sessionId}/pay`, {
       method: "POST",
-      headers,
     });
     setPaying(false);
     if (r.ok) {
@@ -90,7 +87,7 @@ export default function BillingPage() {
 
   async function cancel() {
     if (!confirm("Cancel your subscription? You will drop to the Free plan.")) return;
-    const r = await api("/billing/cancel", { method: "POST", headers });
+    const r = await apiAuth("/billing/cancel", { method: "POST" });
     if (r.ok) await load();
     else setError((r.data as { error?: string }).error || "Cancel failed");
   }
@@ -168,9 +165,21 @@ export default function BillingPage() {
         </div>
       )}
 
+      {loadError && (
+        <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-4 text-center">
+          <p className="text-sm text-red-700">{loadError}</p>
+          <button onClick={load} className="mt-2 rounded-lg border border-red-300 px-4 py-1.5 text-sm text-red-700 hover:bg-red-100">
+            Retry
+          </button>
+        </div>
+      )}
+
       {error && <p className="mt-4 text-sm text-red-600">{error}</p>}
 
       <div className="mt-6 grid gap-4 sm:grid-cols-3">
+        {plans.length === 0 && !loadError && (
+          <p className="col-span-3 text-sm text-zinc-500">No plans available right now.</p>
+        )}
         {plans.map((plan) => {
           const current = sub?.plan === plan.id;
           return (

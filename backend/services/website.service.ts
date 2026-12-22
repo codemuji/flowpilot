@@ -3,7 +3,7 @@ import AuditRun from '../models/AuditRun';
 import { assertCanAddWebsite, getLimits } from './billing.service';
 import { assertPublicHttpUrl } from '../utils/ssrf';
 import { fetchPage } from '../utils/fetchPage';
-import { badRequest, forbidden, notFound } from '../utils/httpError';
+import { badRequest, forbidden, notFound, HttpError } from '../utils/httpError';
 import { executeAuditRun } from './audit/audit.service';
 
 /** Normalize + validate a user-supplied URL: format, DNS, private-IP block. */
@@ -49,7 +49,19 @@ export async function addWebsite(
 }
 
 export async function listWebsites(userId: string) {
-  return Website.find({ userId }).sort({ createdAt: 1 }).lean();
+  const sites = await Website.find({ userId }).sort({ createdAt: 1 }).lean();
+  // Attach the latest run summary so the list can show scores without
+  // N detail-page fetches. Bounded: plans cap sites at ≤10 (Business
+  // unlimited but realistically small) — one findOne per site.
+  return Promise.all(
+    sites.map(async (site) => {
+      const latest = await AuditRun.findOne({ websiteId: site._id })
+        .sort({ createdAt: -1 })
+        .select('status score trigger createdAt error')
+        .lean();
+      return { ...site, latestRun: latest || null };
+    })
+  );
 }
 
 export async function getWebsite(userId: string, websiteId: string) {
@@ -70,12 +82,30 @@ export async function getWebsiteWithRuns(userId: string, websiteId: string) {
 export async function updateWebsite(
   userId: string,
   websiteId: string,
-  input: { name?: string; url?: string }
+  input: { name?: string; url?: string; status?: string }
 ): Promise<IWebsite> {
   const website = await getWebsite(userId, websiteId);
   if (input.name !== undefined) website.name = input.name.trim().slice(0, 100);
   if (input.url !== undefined) {
     website.url = await normalizeAndValidateUrl(input.url);
+  }
+  if (input.status !== undefined) {
+    if (input.status !== 'active' && input.status !== 'paused') {
+      throw badRequest('status must be active or paused');
+    }
+    if (input.status === 'active' && website.status === 'paused') {
+      // Resuming counts against the plan limit — a downgrade-paused site
+      // can't jump back over capacity just because the user toggled it.
+      const plan = await getLimits(userId);
+      if (Number.isFinite(plan.websites)) {
+        const activeCount = await Website.countDocuments({ userId, status: 'active' });
+        if (activeCount >= plan.websites) {
+          throw new HttpError(403, `PLAN_LIMIT: your ${plan.name} plan allows ${plan.websites} active website${plan.websites === 1 ? '' : 's'}. Upgrade or pause another site first.`);
+        }
+      }
+    }
+    website.status = input.status;
+    if (input.status === 'paused') website.lockedUntil = null;
   }
   await website.save();
   return website;
