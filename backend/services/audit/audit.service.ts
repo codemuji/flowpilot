@@ -4,6 +4,7 @@ import { fetchPage, FetchResult } from '../../utils/fetchPage';
 import { extractInternalLinks, fetchSitemap, isAllowedByRobots } from './crawler';
 import { auditPage, parsePageAudit } from './checks';
 import { scoreAudit } from './scoring';
+import { generateSuggestionsForRun } from '../ai.service';
 import { AuditReport, PageAudit } from './types';
 
 const MAX_INTERNAL_PAGES = 5;
@@ -145,6 +146,12 @@ export async function executeAuditRun(runId: string, opts: ExecuteOptions = {}):
     run.report = report as unknown as Record<string, unknown>;
     website.lastAuditAt = new Date();
     await website.save();
+    await run.save();
+    // AI suggestions are a post-audit bonus: generate once, store on the
+    // run, and never let an AI failure change the audit outcome.
+    await generateSuggestionsForRun(run._id.toString()).catch((err) =>
+      console.error(`Suggestion generation failed for run ${run._id}:`, err)
+    );
   } else {
     run.status = 'failed';
     run.error = lastError?.message || 'Audit failed';
