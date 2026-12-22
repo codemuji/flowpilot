@@ -162,13 +162,16 @@ export async function generateSuggestionsForRun(
   };
 
   // AI path — only if a provider is configured.
+  let aiFailureReason = 'ai_not_configured';
   if (gemini.isConfigured()) {
+    aiFailureReason = 'ai_error';
     for (let attempt = 1; attempt <= 2; attempt++) {
       try {
         const { payload, model } = await gemini.generate(input);
         const items = validateSuggestions(payload, issueCount);
         if (items.length === 0) {
           // Garbage-but-parseable output → straight to fallback, no retry.
+          aiFailureReason = 'ai_empty_or_invalid_output';
           break;
         }
         await finish({
@@ -180,6 +183,7 @@ export async function generateSuggestionsForRun(
         });
         return;
       } catch (err) {
+        aiFailureReason = err instanceof Error ? err.message : 'ai_error';
         const transient = err instanceof AiProviderError ? err.transient : true;
         if (!transient || attempt === 2) break;
         await sleep(800 + Math.floor(Math.random() * 400)); // one retry, backoff+jitter
@@ -187,7 +191,10 @@ export async function generateSuggestionsForRun(
     }
   }
 
-  // Fallback path — deterministic, always works.
+  // Fallback path — deterministic, always works. Record WHY the AI path
+  // was skipped so Render logs / the UI can show the real cause
+  // (missing key, dead model, quota, timeout) instead of a silent swap.
+  console.warn(`[ai] run ${runId}: falling back to rule-based (${aiFailureReason})`);
   try {
     const { payload, model } = await fallback.generate(input);
     const items = validateSuggestions(payload, issueCount);
@@ -197,6 +204,7 @@ export async function generateSuggestionsForRun(
       model,
       items,
       generatedAt: new Date().toISOString(),
+      reason: aiFailureReason.slice(0, 200),
     });
   } catch (err) {
     await finish({

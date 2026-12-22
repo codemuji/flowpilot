@@ -151,4 +151,4 @@ Every meaningful choice, mock, and trade-off. Format: **what / why / trade-off /
 **AI assistance disclosure:** AI pair-programming assisted with implementation velocity; architecture, trade-offs, and all decisions in this file are mine.
 
 ## Open items / TODO decisions
-- CORS_ORIGIN on Vercel↔Render is cross-site: verify whether SameSite=None;Secure is needed for the refresh cookie in Step 2/7.
+- Resolved: refresh cookie uses `SameSite=None; Secure` in production (verified live — cross-site Vercel→Render works). `SameSite=Lax` locally.

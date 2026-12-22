@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/AuthProvider";
+import { Spinner, Skeleton, ErrorBanner, ScorePill, StatusPill, btnPrimary, btnSecondary, btnSmall, inputCls } from "@/components/ui";
 
 interface LatestRun {
   _id: string;
@@ -21,13 +22,6 @@ interface Website {
   lastAuditAt: string | null;
   nextRunAt?: string | null;
   latestRun?: LatestRun | null;
-}
-
-function scoreColor(score: number | null) {
-  if (score == null) return "bg-zinc-100 text-zinc-500";
-  if (score >= 80) return "bg-emerald-50 text-emerald-700";
-  if (score >= 50) return "bg-amber-50 text-amber-700";
-  return "bg-red-50 text-red-700";
 }
 
 export default function WebsitesPage() {
@@ -66,7 +60,7 @@ export default function WebsitesPage() {
     // Defer so load()'s setState never runs synchronously in the effect.
     const t = setTimeout(() => void load(), 0);
     return () => clearTimeout(t);
-  }, [ready, user, load]);
+  }, [ready, user, apiDown, load]);
 
   async function addSite(e: React.FormEvent) {
     e.preventDefault();
@@ -152,53 +146,49 @@ export default function WebsitesPage() {
     else setError((r.data as { error?: string }).error || "Could not delete site");
   }
 
-  if (!ready || !user || loading) {
-    return (
-      <main className="flex flex-1 items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-zinc-300 border-t-indigo-600" />
-      </main>
-    );
-  }
+  // apiDown renders the shell + error banner instead of spinning forever.
+  if (!ready || (!apiDown && !user)) return <Spinner />;
 
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8 sm:px-6 sm:py-10">
-      <h1 className="text-2xl font-semibold text-zinc-900">Websites</h1>
+      <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">Websites</h1>
       <p className="mt-1 text-sm text-zinc-500">
         Add your live site — audits run automatically on your plan&apos;s schedule.
       </p>
 
-      <form onSubmit={addSite} className="mt-6 flex flex-col gap-2 rounded-xl border border-zinc-200 bg-white p-4 sm:flex-row">
+      <form onSubmit={addSite} className="mt-6 flex flex-col gap-2 rounded-xl border border-zinc-200 bg-white p-4 shadow-sm sm:flex-row">
+        <label htmlFor="site-url" className="sr-only">Website URL</label>
         <input
+          id="site-url"
           type="text"
           required
           placeholder="https://yourwebsite.com"
           value={url}
           onChange={(e) => setUrl(e.target.value)}
-          className="flex-1 rounded-lg border border-zinc-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+          className={`${inputCls} flex-1`}
         />
+        <label htmlFor="site-name" className="sr-only">Name (optional)</label>
         <input
+          id="site-name"
           type="text"
           placeholder="Name (optional)"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          className="rounded-lg border border-zinc-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none sm:w-44"
+          className={`${inputCls} sm:w-44`}
         />
-        <button
-          type="submit"
-          disabled={adding}
-          className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
-        >
+        <button type="submit" disabled={adding} className={btnPrimary}>
           {adding ? "Adding…" : "Add site"}
         </button>
       </form>
-      {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
+      {error && <p className="mt-3 text-sm text-red-600" role="alert">{error}</p>}
 
-      {loadError ? (
-        <div className="mt-6 rounded-xl border border-red-200 bg-red-50 p-6 text-center">
-          <p className="text-sm text-red-700">{loadError}</p>
-          <button onClick={load} className="mt-3 rounded-lg border border-red-300 px-4 py-1.5 text-sm text-red-700 hover:bg-red-100">
-            Retry
-          </button>
+      {loading ? (
+        <div className="mt-6 space-y-3" aria-label="Loading websites">
+          {[0, 1, 2].map((i) => <Skeleton key={i} className="h-24" />)}
+        </div>
+      ) : loadError ? (
+        <div className="mt-6">
+          <ErrorBanner message={loadError} onRetry={load} />
         </div>
       ) : sites.length === 0 ? (
         <div className="mt-6 rounded-xl border border-dashed border-zinc-300 p-10 text-center">
@@ -211,19 +201,21 @@ export default function WebsitesPage() {
             const run = site.latestRun;
             const busy = !!auditing[site._id];
             return (
-              <div key={site._id} className="rounded-xl border border-zinc-200 bg-white p-4">
+              <div key={site._id} className="rounded-xl border border-zinc-200 bg-white p-4 shadow-sm">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
                     {editing === site._id ? (
                       <div className="flex items-center gap-2">
+                        <label htmlFor={`edit-${site._id}`} className="sr-only">Site name</label>
                         <input
+                          id={`edit-${site._id}`}
                           value={editName}
                           onChange={(e) => setEditName(e.target.value)}
-                          className="rounded-lg border border-zinc-300 px-2 py-1 text-sm"
+                          className={`${inputCls} w-56`}
                           autoFocus
                         />
-                        <button onClick={() => saveName(site)} className="text-sm font-medium text-indigo-600 hover:underline">Save</button>
-                        <button onClick={() => setEditing(null)} className="text-sm text-zinc-500 hover:underline">Cancel</button>
+                        <button onClick={() => saveName(site)} className="pressable min-h-11 rounded-lg px-2 text-sm font-medium text-indigo-600 hover:underline">Save</button>
+                        <button onClick={() => setEditing(null)} className="pressable min-h-11 rounded-lg px-2 text-sm text-zinc-500 hover:underline">Cancel</button>
                       </div>
                     ) : (
                       <Link href={`/websites/${site._id}`} className="block truncate font-medium text-zinc-900 hover:text-indigo-600">
@@ -231,44 +223,42 @@ export default function WebsitesPage() {
                       </Link>
                     )}
                     <p className="truncate text-sm text-zinc-500">{site.url}</p>
-                    <p className="mt-0.5 text-xs text-zinc-400">
-                      {site.status === "paused" && <span className="font-medium text-amber-600">paused · </span>}
-                      {site.lastAuditAt ? `last audit ${new Date(site.lastAuditAt).toLocaleString()}` : "never audited"}
-                      {site.nextRunAt && site.status === "active" && ` · next ${new Date(site.nextRunAt).toLocaleString()}`}
-                    </p>
+                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-zinc-400">
+                      <StatusPill status={site.status} />
+                      <span>
+                        {site.lastAuditAt ? `last audit ${new Date(site.lastAuditAt).toLocaleString()}` : "never audited"}
+                        {site.nextRunAt && site.status === "active" && ` · next ${new Date(site.nextRunAt).toLocaleString()}`}
+                      </span>
+                    </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    {run?.status === "success" && run.score != null && (
-                      <span className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${scoreColor(run.score)}`}>
-                        {run.score}/100
-                      </span>
-                    )}
+                    {run?.status === "success" && run.score != null && <ScorePill score={run.score} />}
                     {run?.status === "running" || run?.status === "queued" ? (
-                      <span className="rounded-lg bg-zinc-100 px-3 py-1.5 text-sm text-zinc-600">auditing…</span>
+                      <span className="inline-flex items-center rounded-lg bg-zinc-100 px-3 py-1.5 text-sm text-zinc-600">auditing…</span>
                     ) : run?.status === "failed" ? (
-                      <span className="rounded-lg bg-red-50 px-3 py-1.5 text-sm text-red-600">failed</span>
+                      <span className="inline-flex items-center rounded-lg bg-red-50 px-3 py-1.5 text-sm font-semibold text-red-700">failed</span>
                     ) : null}
                     <button
                       onClick={() => runAudit(site)}
                       disabled={busy || site.status === "paused"}
-                      className="rounded-lg border border-zinc-300 px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-50"
+                      className={`${btnSecondary} ${btnSmall} border-zinc-300 px-3 py-1.5`}
                     >
                       {busy ? auditing[site._id] : "Audit now"}
                     </button>
                     <button
                       onClick={() => togglePause(site)}
                       disabled={toggling[site._id]}
-                      className="rounded-lg border border-zinc-300 px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-50"
+                      className={`${btnSecondary} ${btnSmall}`}
                     >
                       {site.status === "paused" ? "Resume" : "Pause"}
                     </button>
                     <button
                       onClick={() => { setEditing(site._id); setEditName(site.name); }}
-                      className="text-sm text-zinc-600 hover:underline"
+                      className="pressable min-h-11 rounded-lg px-2 text-sm text-zinc-600 hover:underline"
                     >
                       Edit
                     </button>
-                    <button onClick={() => remove(site)} className="text-sm text-red-600 hover:underline">
+                    <button onClick={() => remove(site)} className="pressable min-h-11 rounded-lg px-2 text-sm text-red-600 hover:underline">
                       Delete
                     </button>
                   </div>

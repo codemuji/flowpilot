@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/AuthProvider";
+import { Spinner, Skeleton, ErrorBanner, btnPrimary, btnDanger } from "@/components/ui";
 
 interface PlanInfo {
   id: string;
@@ -44,7 +45,9 @@ export default function BillingPage() {
   const [paying, setPaying] = useState(false);
 
   const load = useCallback(async () => {
-    if (!accessToken) return;
+    // During apiDown there's no token yet — still attempt so apiAuth
+    // surfaces the unreachable error instead of an endless skeleton.
+    if (!accessToken && !apiDown) return;
     setLoading(true);
     const [s, p] = await Promise.all([
       apiAuth<SubscriptionView>("/billing/subscription"),
@@ -55,7 +58,7 @@ export default function BillingPage() {
     setLoadError(s.ok || p.ok ? "" : "Could not load billing info — check your connection and retry.");
     setLoading(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [accessToken]);
+  }, [accessToken, apiDown]);
 
   useEffect(() => {
     if (ready && !user && !apiDown) router.replace("/login");
@@ -65,7 +68,7 @@ export default function BillingPage() {
     if (!ready || (!user && !apiDown)) return;
     const t = setTimeout(() => void load(), 0);
     return () => clearTimeout(t);
-  }, [ready, user, load]);
+  }, [ready, user, apiDown, load]);
 
   async function startCheckout(plan: string) {
     setError("");
@@ -100,18 +103,28 @@ export default function BillingPage() {
     else setError((r.data as { error?: string }).error || "Cancel failed");
   }
 
-  if (!ready || !user || loading) {
-    return (
-      <main className="flex flex-1 items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-zinc-300 border-t-indigo-600" />
-      </main>
-    );
-  }
+  // apiDown renders the shell + error banner instead of spinning forever.
+  if (!ready || (!apiDown && !user)) return <Spinner />;
+
+  const siteLimit = sub?.usage.websites.limit ?? null;
+  const sitePct =
+    siteLimit != null && siteLimit > 0
+      ? Math.min(100, Math.round(((sub?.usage.websites.used ?? 0) / siteLimit) * 100))
+      : null;
 
   return (
-    <main className="mx-auto w-full max-w-4xl flex-1 px-6 py-10">
-      <h1 className="text-2xl font-semibold text-zinc-900">Billing &amp; plan</h1>
+    <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6 sm:py-10">
+      <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">Billing &amp; plan</h1>
 
+      {loading ? (
+        <div className="mt-6 space-y-4" aria-label="Loading billing">
+          <Skeleton className="h-40" />
+          <div className="grid gap-4 sm:grid-cols-3">
+            {[0, 1, 2].map((i) => <Skeleton key={i} className="h-52" />)}
+          </div>
+        </div>
+      ) : (
+        <>
       {sub && (
         <div className="mt-4 rounded-xl border border-zinc-200 bg-white p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -127,11 +140,25 @@ export default function BillingPage() {
               </p>
             </div>
             {sub.plan !== "free" && (
-              <button onClick={cancel} className="text-sm text-red-600 hover:underline">
+              <button onClick={cancel} className={`${btnDanger} px-3 py-1.5 text-xs`}>
                 Cancel subscription
               </button>
             )}
           </div>
+          {sitePct != null && (
+            <div className="mt-4">
+              <div className="flex items-center justify-between text-xs text-zinc-500">
+                <span>Website slots used</span>
+                <span>{sub.usage.websites.used} / {siteLimit}</span>
+              </div>
+              <div className="mt-1 h-2 overflow-hidden rounded-full bg-zinc-100">
+                <div
+                  className={`h-full rounded-full ${sitePct >= 90 ? "bg-red-500" : sitePct >= 70 ? "bg-amber-500" : "bg-indigo-500"}`}
+                  style={{ width: `${sitePct}%` }}
+                />
+              </div>
+            </div>
+          )}
           <div className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
             <div className="rounded-lg bg-zinc-50 p-3">
               <p className="text-zinc-500">Websites</p>
@@ -157,32 +184,28 @@ export default function BillingPage() {
       )}
 
       {checkout && (
-        <div className="mt-4 rounded-xl border-2 border-indigo-300 bg-indigo-50 p-5">
-          <p className="font-medium text-indigo-900">Mock checkout — {checkout.plan} plan</p>
-          <p className="mt-1 text-sm text-indigo-700">
-            This is a fake payment screen (no real gateway). Click Pay to simulate a successful payment —
+        <div className="mt-4 rounded-xl border-2 border-amber-300 bg-amber-50 p-5">
+          <p className="flex items-center gap-2 font-medium text-amber-900">
+            <span className="rounded bg-amber-200 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-900">Test mode</span>
+            Mock checkout — {checkout.plan} plan
+          </p>
+          <p className="mt-1 text-sm text-amber-800">
+            No real payment is processed. Click Pay to simulate a successful payment —
             it fires a signed webhook through the real pipeline.
           </p>
-          <button
-            onClick={pay}
-            disabled={paying}
-            className="mt-3 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
-          >
+          <button onClick={pay} disabled={paying} className={`${btnPrimary} mt-3`}>
             {paying ? "Processing…" : `Pay $${plans.find((p) => p.id === checkout.plan)?.priceUsd ?? "?"}`}
           </button>
         </div>
       )}
 
       {loadError && (
-        <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-4 text-center">
-          <p className="text-sm text-red-700">{loadError}</p>
-          <button onClick={load} className="mt-2 rounded-lg border border-red-300 px-4 py-1.5 text-sm text-red-700 hover:bg-red-100">
-            Retry
-          </button>
+        <div className="mt-4">
+          <ErrorBanner message={loadError} onRetry={load} />
         </div>
       )}
 
-      {error && <p className="mt-4 text-sm text-red-600">{error}</p>}
+      {error && <p className="mt-4 text-sm text-red-600" role="alert">{error}</p>}
 
       <div className="mt-6 grid gap-4 sm:grid-cols-3">
         {plans.length === 0 && !loadError && (
@@ -209,11 +232,7 @@ export default function BillingPage() {
               <button
                 onClick={() => startCheckout(plan.id)}
                 disabled={current || plan.id === "free"}
-                className={`mt-4 w-full rounded-lg px-4 py-2 text-sm font-medium ${
-                  current
-                    ? "cursor-default bg-zinc-100 text-zinc-500"
-                    : "bg-indigo-600 text-white hover:bg-indigo-700"
-                } disabled:opacity-60`}
+                className={`mt-4 w-full ${current ? "cursor-default rounded-lg bg-zinc-100 px-4 py-2 text-sm font-medium text-zinc-500" : btnPrimary}`}
               >
                 {current ? "Current plan" : plan.id === "free" ? "Free tier" : `Switch to ${plan.name}`}
               </button>
@@ -221,6 +240,8 @@ export default function BillingPage() {
           );
         })}
       </div>
+        </>
+      )}
     </main>
   );
 }

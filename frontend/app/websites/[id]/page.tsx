@@ -4,6 +4,7 @@ import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useAuth } from "@/components/AuthProvider";
+import { Spinner, ErrorBanner, btnPrimary } from "@/components/ui";
 
 interface CategoryScores {
   technical: number;
@@ -71,13 +72,13 @@ const CATEGORIES: { key: keyof CategoryScores; label: string }[] = [
 ];
 
 function scoreColor(score: number) {
-  if (score >= 80) return "text-emerald-600";
+  if (score >= 90) return "text-emerald-600";
   if (score >= 50) return "text-amber-600";
   return "text-red-600";
 }
 
 function barColor(score: number) {
-  if (score >= 80) return "bg-emerald-500";
+  if (score >= 90) return "bg-emerald-500";
   if (score >= 50) return "bg-amber-500";
   return "bg-red-500";
 }
@@ -89,11 +90,7 @@ const severityStyle: Record<string, string> = {
 };
 
 function LoadingSpinner() {
-  return (
-    <main className="flex flex-1 items-center justify-center">
-      <div className="h-8 w-8 animate-spin rounded-full border-2 border-zinc-300 border-t-indigo-600" />
-    </main>
-  );
+  return <Spinner />;
 }
 
 export default function WebsiteDetailPage() {
@@ -138,7 +135,7 @@ function WebsiteDetailInner() {
     if (!ready || (!user && !apiDown)) return;
     const t = setTimeout(() => void load(), 0);
     return () => clearTimeout(t);
-  }, [ready, user, load]);
+  }, [ready, user, apiDown, load]);
 
   // Plan gate for the AI section display — the server remains the real gate.
   useEffect(() => {
@@ -172,18 +169,15 @@ function WebsiteDetailInner() {
     }
   }
 
-  if (!ready || !user || loading) {
-    return (
-      <main className="flex flex-1 items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-zinc-300 border-t-indigo-600" />
-      </main>
-    );
+  // apiDown renders the shell + error banner instead of spinning forever.
+  if (!ready || (!apiDown && !user) || loading) {
+    return <Spinner />;
   }
 
   if (error && !website) {
     return (
-      <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-16 text-center">
-        <p className="text-sm text-red-600">{error}</p>
+      <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-16">
+        <ErrorBanner message={error} />
         <Link href="/websites" className="mt-4 inline-block text-sm text-indigo-600 hover:underline">
           ← Back to websites
         </Link>
@@ -210,7 +204,7 @@ function WebsiteDetailInner() {
         <button
           onClick={auditNow}
           disabled={auditing || website.status === "paused" || inFlight === true}
-          className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+          className={btnPrimary}
         >
           {auditing || inFlight ? "Auditing…" : "Audit now"}
         </button>
@@ -220,7 +214,7 @@ function WebsiteDetailInner() {
 
       {/* Latest score */}
       {latest ? (
-        <section className="mt-6 rounded-xl border border-zinc-200 bg-white p-5">
+        <section className="mt-6 rounded-xl border border-zinc-200 bg-white p-5 shadow-sm">
           <div className="flex flex-wrap items-center gap-6">
             <div>
               <p className="text-sm text-zinc-500">Latest score</p>
@@ -262,29 +256,43 @@ function WebsiteDetailInner() {
         </div>
       )}
 
-      {/* Issues */}
+      {/* Issues — grouped by severity, worst first */}
       {report && report.issues.length > 0 && (
-        <section className="mt-6 rounded-xl border border-zinc-200 bg-white p-5">
+        <section className="mt-6 rounded-xl border border-zinc-200 bg-white p-5 shadow-sm">
           <h2 className="font-semibold text-zinc-900">Issues ({report.issues.length})</h2>
-          <ul className="mt-3 space-y-2">
-            {report.issues.slice(0, 15).map((issue, i) => (
-              <li key={i} className={`rounded-lg border px-3 py-2 text-sm ${severityStyle[issue.severity] || severityStyle.info}`}>
-                <span className="mr-2 rounded bg-white/70 px-1.5 py-0.5 text-[10px] font-semibold uppercase">{issue.severity}</span>
-                <span className="text-zinc-500">[{issue.category}]</span> {issue.message}
-              </li>
-            ))}
-          </ul>
-          {report.issues.length > 15 && <p className="mt-2 text-xs text-zinc-400">+{report.issues.length - 15} more</p>}
+          {(["critical", "warning", "info"] as const).map((sev) => {
+            const items = report.issues.filter((i) => i.severity === sev);
+            if (items.length === 0) return null;
+            return (
+              <div key={sev} className="mt-4 first:mt-3">
+                <p className="text-xs font-semibold uppercase tracking-wide text-zinc-400">
+                  {sev} · {items.length}
+                </p>
+                <ul className="mt-1.5 space-y-2">
+                  {items.map((issue, i) => (
+                    <li key={i} className={`rounded-lg border px-3 py-2 text-sm ${severityStyle[issue.severity] || severityStyle.info}`}>
+                      <span className="text-zinc-500">[{issue.category}]</span> {issue.message}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
         </section>
       )}
 
       {/* AI suggestions */}
-      <section className="mt-6 rounded-xl border border-zinc-200 bg-white p-5">
+      <section className="mt-6 rounded-xl border border-zinc-200 bg-white p-5 shadow-sm">
         <div className="flex items-center justify-between">
           <h2 className="font-semibold text-zinc-900">AI suggestions</h2>
           {suggestions?.source && (
-            <span className="text-xs text-zinc-400">
-              {suggestions.source === "ai" ? `gemini · ${suggestions.model || ""}` : "rule-based fallback"}
+            <span
+              className="text-xs text-zinc-400"
+              title={suggestions.reason || undefined}
+            >
+              {suggestions.source === "ai"
+                ? `gemini · ${suggestions.model || ""}`
+                : `rule-based fallback${suggestions.reason ? ` · ${suggestions.reason}` : ""}`}
             </span>
           )}
         </div>
@@ -325,7 +333,7 @@ function WebsiteDetailInner() {
       </section>
 
       {/* Run history */}
-      <section className="mt-6 rounded-xl border border-zinc-200 bg-white p-5">
+      <section className="mt-6 rounded-xl border border-zinc-200 bg-white p-5 shadow-sm">
         <h2 className="font-semibold text-zinc-900">Run history</h2>
         {runs.length === 0 ? (
           <p className="mt-3 text-sm text-zinc-500">No runs yet.</p>

@@ -14,7 +14,13 @@ export interface Mailer {
 
 class ConsoleMailer implements Mailer {
   async sendPasswordReset({ to, resetUrl }: PasswordResetMail): Promise<void> {
-    console.log(`[mailer:console] Password reset for ${to}: ${resetUrl}`);
+    // The reset URL contains a bearer token — never write it to logs in
+    // production (Render logs are visible to anyone with dashboard access).
+    if (process.env.NODE_ENV === 'production') {
+      console.log(`[mailer:console] Password reset for ${to} — link generated (token redacted)`);
+    } else {
+      console.log(`[mailer:console] Password reset for ${to}: ${resetUrl}`);
+    }
   }
 }
 
