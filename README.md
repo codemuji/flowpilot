@@ -81,7 +81,7 @@ cd ../frontend && npm install && npm run dev  # web on :3000
 | `MOCK_WEBHOOK_SECRET` | backend | HMAC key for billing webhook signatures | random 48+ chars |
 | `APP_URL` | backend | Base URL for password-reset links | `http://localhost:3000` |
 | `GEMINI_API_KEY` | backend | Enables real AI suggestions | `AIza…` (optional) |
-| `GEMINI_MODEL` | backend | Gemini model name | `gemini-2.0-flash` |
+| `GEMINI_MODEL` | backend | Gemini model name | `gemini-3.6-flash` |
 | `ENABLE_SCHEDULER` | backend | `false` disables Agenda jobs (tests/scripts) | `true` |
 | `NEXT_PUBLIC_API_URL` | frontend | Backend base URL | `http://localhost:5000` |
 

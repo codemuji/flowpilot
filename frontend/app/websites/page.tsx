@@ -56,7 +56,10 @@ export default function WebsitesPage() {
   }, [user?.id]);
 
   useEffect(() => {
-    if (ready && user) load();
+    if (!ready || !user) return;
+    // Defer so load()'s setState never runs synchronously in the effect.
+    const t = setTimeout(() => void load(), 0);
+    return () => clearTimeout(t);
   }, [ready, user, load]);
 
   async function addSite(e: React.FormEvent) {

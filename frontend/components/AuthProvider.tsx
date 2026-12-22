@@ -51,8 +51,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const userRef = useRef<SessionUser | null>(null);
   const refreshingRef = useRef(false);
 
-  tokenRef.current = accessToken;
-  userRef.current = user;
+  // Refs mirror state for apiAuth's event-handler reads — synced in an
+  // effect, never written during render (react-hooks/refs rule).
+  useEffect(() => {
+    tokenRef.current = accessToken;
+    userRef.current = user;
+  }, [accessToken, user]);
 
   async function doRefresh(): Promise<string | null> {
     if (refreshingRef.current) return tokenRef.current; // dedupe concurrent 401s

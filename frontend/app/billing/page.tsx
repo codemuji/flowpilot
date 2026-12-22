@@ -56,7 +56,9 @@ export default function BillingPage() {
   }, [accessToken]);
 
   useEffect(() => {
-    if (ready && user) load();
+    if (!ready || !user) return;
+    const t = setTimeout(() => void load(), 0);
+    return () => clearTimeout(t);
   }, [ready, user, load]);
 
   async function startCheckout(plan: string) {

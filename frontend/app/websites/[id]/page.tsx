@@ -2,7 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
 import { useAuth } from "@/components/AuthProvider";
 
 interface CategoryScores {
@@ -108,7 +108,6 @@ export default function WebsiteDetailPage() {
 
 function WebsiteDetailInner() {
   const { id } = useParams<{ id: string }>();
-  const router = useRouter();
   const { ready, user, apiAuth } = useAuth();
   const [website, setWebsite] = useState<Website | null>(null);
   const [runs, setRuns] = useState<AuditRun[]>([]);
@@ -131,7 +130,9 @@ function WebsiteDetailInner() {
   }, [id, user?.id]);
 
   useEffect(() => {
-    if (ready && user) load();
+    if (!ready || !user) return;
+    const t = setTimeout(() => void load(), 0);
+    return () => clearTimeout(t);
   }, [ready, user, load]);
 
   // Plan gate for the AI section display — the server remains the real gate.

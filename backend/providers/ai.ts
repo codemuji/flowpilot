@@ -53,7 +53,7 @@ export class GeminiProvider implements AiProvider {
     private apiKey: string,
     model?: string
   ) {
-    this.model = model || process.env.GEMINI_MODEL || 'gemini-2.0-flash';
+    this.model = model || process.env.GEMINI_MODEL || 'gemini-3.6-flash';
   }
 
   isConfigured(): boolean {

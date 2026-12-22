@@ -48,7 +48,9 @@ export default function DashboardPage() {
   }, [user?.id]);
 
   useEffect(() => {
-    if (ready && user) load();
+    if (!ready || !user) return;
+    const t = setTimeout(() => void load(), 0);
+    return () => clearTimeout(t);
   }, [ready, user, load]);
 
   if (!ready || !user || loading) {

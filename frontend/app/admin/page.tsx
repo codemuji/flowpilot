@@ -40,7 +40,10 @@ export default function AdminPage() {
     if (!ready) return;
     if (!user) router.replace("/login");
     else if (user.role !== "admin") router.replace("/dashboard");
-    else load();
+    else {
+      const t = setTimeout(() => void load(), 0);
+      return () => clearTimeout(t);
+    }
   }, [ready, user, router, load]);
 
   async function toggle(u: AdminUser) {
