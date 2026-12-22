@@ -14,6 +14,11 @@ import { startScheduler, stopScheduler, isSchedulerEnabled, schedulerMongoReady 
 const app = express();
 const PORT = process.env.PORT || 5000;
 
+// Render sits behind a load balancer that sets X-Forwarded-For. Trust
+// exactly ONE hop so express-rate-limit sees the real client IP —
+// without this it throws ERR_ERL_UNEXPECTED_X_FORWARDED_FOR per request.
+app.set('trust proxy', 1);
+
 app.use(helmet());
 app.use(
   cors({
