@@ -21,6 +21,11 @@ export default function SiteNav() {
             <Link href="/billing" className="text-zinc-600 hover:text-zinc-900">
               Billing
             </Link>
+            {user.role === "admin" && (
+              <Link href="/admin" className="text-zinc-600 hover:text-zinc-900">
+                Admin
+              </Link>
+            )}
             <Link
               href="/dashboard"
               className="rounded-lg bg-indigo-600 px-3 py-1.5 font-medium text-white hover:bg-indigo-700"

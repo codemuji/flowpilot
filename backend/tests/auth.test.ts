@@ -193,4 +193,56 @@ describe.skipIf(!canRun)('auth', () => {
     expect(allowed.body.users[0].passwordHash).toBeUndefined();
     expect(allowed.body.users[0].refreshTokens).toBeUndefined();
   });
+
+  it('admin can disable a user — blocks login AND refresh; re-enable restores', async () => {
+    // Admin
+    const adminHash = await bcrypt.hash('adminpass123', 10);
+    await User.create({ name: 'Admin2', email: 'admin2@example.com', passwordHash: adminHash, role: 'admin' });
+    const adminLogin = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'admin2@example.com', password: 'adminpass123' });
+    const adminToken = adminLogin.body.accessToken as string;
+
+    // Victim user with a live session
+    const { email: victimEmail, cookie: victimCookie } = await signupAndLogin();
+    const victim = await User.findOne({ email: victimEmail });
+
+    // Admin disables the victim
+    const disable = await request(app)
+      .patch(`/api/admin/users/${victim!._id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ isDisabled: true });
+    expect(disable.status).toBe(200);
+    expect(disable.body.user.isDisabled).toBe(true);
+
+    // Login blocked
+    const relogin = await request(app)
+      .post('/api/auth/login')
+      .send({ email: victimEmail, password: 'password123' });
+    expect(relogin.status).toBe(403);
+
+    // Refresh blocked — 403 "account disabled" (tokens were revoked on disable anyway)
+    const refresh = await request(app)
+      .post('/api/auth/refresh')
+      .set('Cookie', victimCookie);
+    expect(refresh.status).toBe(403);
+
+    // Admin cannot disable themselves
+    const adminDoc = await User.findOne({ email: 'admin2@example.com' });
+    const selfDisable = await request(app)
+      .patch(`/api/admin/users/${adminDoc!._id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ isDisabled: true });
+    expect(selfDisable.status).toBe(400);
+
+    // Re-enable restores login
+    await request(app)
+      .patch(`/api/admin/users/${victim!._id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ isDisabled: false });
+    const restored = await request(app)
+      .post('/api/auth/login')
+      .send({ email: victimEmail, password: 'password123' });
+    expect(restored.status).toBe(200);
+  });
 });

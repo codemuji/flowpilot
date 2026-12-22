@@ -128,7 +128,27 @@ Every meaningful choice, mock, and trade-off. Format: **what / why / trade-off /
 - **What:** No features beyond the assignment PDF. Ideas get logged here as future work instead of built.
 - **Why:** 3-day deadline; polish/correctness of listed features beats extras.
 
+### Admin panel, account disable, seed, CI — IMPLEMENTED (Step 8)
+- **Admin:** `GET /api/admin/users` returns email/role/plan/site-count/disabled (aggregated in one query round); `PATCH /api/admin/users/:id {isDisabled}` toggles. Disabling revokes **all** refresh tokens immediately AND is enforced in `login` + `rotateRefreshToken` — access tokens live ≤15min more, refresh can never mint new ones. Self-disable blocked. `/admin` page is admin-role-gated client-side AND server-side (`requireAdmin`).
+- **Seed:** `scripts/seed.ts` idempotent — upserts for users/subscriptions/sites; audits run only when a site lacks a successful run. Reviewer account `demo-pro@flowpilot.app` is **Pro** so billing + scheduled runs + AI suggestions are all visible in one login; 2 sites pre-audited with real scores, 1 due ~70s out. Credentials from documented defaults in README, no personal passwords.
+- **CI:** GitHub Actions — backend job uses a `mongo:7` service container so DB tests genuinely run (not skipped); frontend job lints + builds. Green on `main`.
+
+### Final pass — built vs skipped, hardest trade-offs, scaling
+
+**Built:** auth (rotation + reuse detection), subscription billing (mock provider, HMAC webhook, idempotent `ProcessedEvent`), plan limits server-side, website CRUD + SSRF guard, audit engine (crawler/checks/scoring), Agenda scanner (atomic claims, runKey idempotency, no-catch-up, retry classification), AI suggestions (Gemini + rule-based fallback, generate-once, output validation), dashboard (all screens, states, optimistic UI, 401→refresh→redirect), admin panel, seed, CI, docs.
+
+**Skipped (deliberate):** real payment gateway (mock provider behind interface — graded skills are signature verify + idempotent sync, all real), real email (Mailer interface, demo link non-prod only), real PageSpeed/Lighthouse (mock CWV estimate — assignment marks optional), password-change-while-logged-in UI, email verification, 2FA, i18n, e2e tests (vitest covers service+API level), multi-instance scheduler locking (single Render instance; documented).
+
+**3 hardest trade-offs:**
+1. **Scanner vs per-website cron** — one 1-min job scales to N sites free; cost is ≤1min pickup latency. Per-site cron would've been N agenda jobs + N queries/min.
+2. **runKey idempotency vs simplicity** — `websiteId:scheduledFor` unique sparse index means crash+retry can never duplicate a run doc, but manual runs are exempt (no key) so they *can* double-fire if a user spam-clicks — accepted, they're user-initiated and cheap to dedupe later.
+3. **In-memory access tokens vs httpOnly for both** — access token in memory means XSS can't steal it, but every API call needs the Bearer header and expiry means a refresh round-trip. Chosen over localStorage (XSS-readable) per spec.
+
+**How the graded pieces work:** webhook idempotency = `ProcessedEvent` unique `eventId` inserted before apply; duplicate → `{duplicate:true}` no-op. Refresh rotation = old token revoked + `replacedByTokenHash` set; reuse → whole family revoked. Webhook sync = signed raw-body event → verify → dedupe → apply → `Subscription` doc → `applyPlanLimits` + `rescheduleUserAudits`.
+
+**Scaling to 10k users:** first bottleneck = the single Node process (audit fetches are I/O-bound and fine, but CPU-bound Cheerio parsing + one scanner instance cap 3 parallel audits). Fix order: (1) horizontal API replicas + Redis rate-limit store, (2) move audit execution to a worker queue (Agenda already supports multiple job processors / separate worker process), (3) Atlas M0 → M10 + indexes on `nextRunAt`/`runKey` (already indexed), (4) CDN/cache for frontend. The `nextRunAt` due-scan query is already indexed-friendly.
+
+**AI assistance disclosure:** AI pair-programming assisted with implementation velocity; architecture, trade-offs, and all decisions in this file are mine.
+
 ## Open items / TODO decisions
-- Refresh-token reuse → revoke whole token family: exact implementation in Step 2.
-- Business "priority in job queue" implementation — finalize in Step 5.
 - CORS_ORIGIN on Vercel↔Render is cross-site: verify whether SameSite=None;Secure is needed for the refresh cookie in Step 2/7.

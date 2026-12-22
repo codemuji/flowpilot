@@ -94,6 +94,16 @@ export async function rotateRefreshToken(rawToken: string | undefined) {
   const user = await User.findOne({ 'refreshTokens.tokenHash': tokenHash });
   if (!user) throw unauthorized('Invalid refresh token');
 
+  // Disabled accounts can't refresh — kill the whole family immediately
+  // so existing sessions die at the next refresh (≤ access-token TTL).
+  if (user.isDisabled) {
+    for (const t of user.refreshTokens) {
+      if (!t.revokedAt) t.revokedAt = new Date();
+    }
+    await user.save();
+    throw forbidden('This account has been disabled');
+  }
+
   const record = user.refreshTokens.find((t) => t.tokenHash === tokenHash);
   if (!record) throw unauthorized('Invalid refresh token');
 
