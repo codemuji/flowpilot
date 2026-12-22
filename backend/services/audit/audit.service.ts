@@ -7,6 +7,33 @@ import { scoreAudit } from './scoring';
 import { AuditReport, PageAudit } from './types';
 
 const MAX_INTERNAL_PAGES = 5;
+const MAX_ATTEMPTS = 3;
+
+/**
+ * Retry policy: transient failures (network, timeout, 5xx-ish socket errors)
+ * get up to MAX_ATTEMPTS tries with backoff+jitter. Permanent failures
+ * (DNS NXDOMAIN, 4xx, SSRF/validation) fail immediately — retrying a
+ * nonexistent domain or a blocked address just wastes time.
+ */
+export function isTransientAuditError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err);
+  if (/enotfound|eai_again|getaddrinfo|eai_nodata|nxdomain|err_name_not_resolved/i.test(msg)) {
+    return false; // DNS — permanent
+  }
+  if (/\b40[0-9]\b/.test(msg) || /ssrf|private (ip|address)|not allowed|invalid url/i.test(msg)) {
+    return false; // 4xx / SSRF / validation — permanent
+  }
+  return /timeout|timed out|abort|econnreset|econnrefused|etimedout|econnaborted|socket|fetch failed|network|unreachable|ehostunreach|enetunreach|502|503|504|500/i.test(msg);
+}
+
+function retryDelayMs(attempt: number): number {
+  // exponential backoff 1s, 2s + up to 500ms jitter
+  return attempt * 1000 + Math.floor(Math.random() * 500);
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 function classifyRobots(res: FetchResult): AuditReport['robotsTxt'] {
   if (!res.ok) return 'error';
@@ -69,7 +96,14 @@ export async function runAudit(website: IWebsite): Promise<AuditReport> {
  * Execute a queued AuditRun end-to-end. NEVER throws — every outcome
  * (success or failure with reason) is persisted on the run document.
  */
-export async function executeAuditRun(runId: string): Promise<void> {
+export interface ExecuteOptions {
+  /** Set for scheduled runs: the nextRunAt value that made this run due. */
+  scheduledFor?: Date;
+  /** Plan audit interval (minutes) captured at scan time. */
+  intervalMinutes?: number;
+}
+
+export async function executeAuditRun(runId: string, opts: ExecuteOptions = {}): Promise<void> {
   const run = await AuditRun.findById(runId);
   if (!run) return;
   const website = await Website.findById(run.websiteId);
@@ -83,21 +117,51 @@ export async function executeAuditRun(runId: string): Promise<void> {
 
   run.status = 'running';
   run.startedAt = new Date();
-  run.attempts += 1;
+  run.attempts = 0;
   await run.save();
 
-  try {
-    const report = await runAudit(website);
+  let report: AuditReport | null = null;
+  let lastError: Error | null = null;
+
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+    run.attempts = attempt;
+    try {
+      report = await runAudit(website);
+      lastError = null;
+      break;
+    } catch (err) {
+      lastError = err instanceof Error ? err : new Error(String(err));
+      run.error = lastError.message;
+      const transient = isTransientAuditError(lastError);
+      if (!transient || attempt === MAX_ATTEMPTS) break;
+      await sleep(retryDelayMs(attempt));
+    }
+  }
+
+  run.finishedAt = new Date();
+  if (report) {
     run.status = 'success';
     run.score = report.overallScore;
     run.report = report as unknown as Record<string, unknown>;
     website.lastAuditAt = new Date();
     await website.save();
-  } catch (err) {
+  } else {
     run.status = 'failed';
-    run.error = err instanceof Error ? err.message : 'Audit failed';
-  } finally {
-    run.finishedAt = new Date();
-    await run.save();
+    run.error = lastError?.message || 'Audit failed';
+  }
+  await run.save();
+
+  // Scheduled runs advance the cadence; manual runs never touch nextRunAt.
+  if (opts.scheduledFor && opts.intervalMinutes) {
+    const intervalMs = opts.intervalMinutes * 60_000;
+    const fromSchedule = new Date(opts.scheduledFor.getTime() + intervalMs);
+    const now = Date.now();
+    // If the server slept through scheduled slots, don't storm-catch-up:
+    // the next run is one interval from NOW, not one per missed slot.
+    const nextRunAt = fromSchedule.getTime() > now ? fromSchedule : new Date(now + intervalMs);
+    await Website.updateOne(
+      { _id: website._id },
+      { $set: { nextRunAt, lockedUntil: null } }
+    );
   }
 }

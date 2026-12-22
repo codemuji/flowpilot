@@ -8,6 +8,8 @@ export interface IWebsite extends Document {
   // data is kept, audits stop until the user upgrades or deletes sites.
   status: 'active' | 'paused';
   lastAuditAt: Date | null;
+  nextRunAt: Date | null;
+  lockedUntil: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -19,6 +21,10 @@ const websiteSchema = new Schema<IWebsite>(
     name: { type: String, trim: true, maxlength: 100, default: '' },
     status: { type: String, enum: ['active', 'paused'], default: 'active' },
     lastAuditAt: { type: Date, default: null },
+    // Scheduler state: when the next scheduled audit is due, and an atomic
+    // claim lock so two scanners can't run the same site concurrently.
+    nextRunAt: { type: Date, default: null },
+    lockedUntil: { type: Date, default: null },
   },
   { timestamps: true }
 );

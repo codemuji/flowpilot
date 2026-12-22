@@ -17,6 +17,8 @@ export interface IAuditRun extends Document {
   suggestions: Record<string, unknown> | null;
   error: string | null;
   attempts: number;
+  runKey?: string;
+  scheduledFor: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -38,10 +40,15 @@ const auditRunSchema = new Schema<IAuditRun>(
     suggestions: { type: Schema.Types.Mixed, default: null },
     error: { type: String, default: null },
     attempts: { type: Number, default: 0 },
+    // No default — must stay absent (not null) on manual runs or the
+    // sparse unique index would treat nulls as duplicates.
+    runKey: { type: String },
+    scheduledFor: { type: Date, default: null },
   },
   { timestamps: true }
 );
 
 auditRunSchema.index({ websiteId: 1, createdAt: -1 });
+auditRunSchema.index({ runKey: 1 }, { unique: true, sparse: true });
 
 export default mongoose.model<IAuditRun>('AuditRun', auditRunSchema);

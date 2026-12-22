@@ -9,6 +9,7 @@ import authRoutes from './routes/auth';
 import adminRoutes from './routes/admin';
 import billingRoutes from './routes/billing';
 import websiteRoutes from './routes/websites';
+import { startScheduler, stopScheduler, isSchedulerEnabled, schedulerMongoReady } from './services/scheduler.service';
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -46,10 +47,27 @@ app.use((err: Error & { status?: number }, req: Request, res: Response, next: Ne
 async function start() {
   await connectDB();
   app.listen(PORT, () => console.log(`FlowPilot API listening on :${PORT}`));
+
+  // Agenda scheduler starts only after Mongo is connected and can be
+  // disabled with ENABLE_SCHEDULER=false (tests, one-off scripts).
+  if (isSchedulerEnabled() && schedulerMongoReady()) {
+    try {
+      await startScheduler();
+    } catch (err) {
+      console.error('Scheduler failed to start:', err);
+    }
+  }
 }
 
 if (require.main === module) {
   start();
+
+  const shutdown = async () => {
+    await stopScheduler();
+    process.exit(0);
+  };
+  process.on('SIGTERM', shutdown);
+  process.on('SIGINT', shutdown);
 }
 
 export default app;

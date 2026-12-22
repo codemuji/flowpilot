@@ -1,6 +1,6 @@
 import Website, { IWebsite } from '../models/Website';
 import AuditRun from '../models/AuditRun';
-import { assertCanAddWebsite } from './billing.service';
+import { assertCanAddWebsite, getLimits } from './billing.service';
 import { assertPublicHttpUrl } from '../utils/ssrf';
 import { fetchPage } from '../utils/fetchPage';
 import { badRequest, forbidden, notFound } from '../utils/httpError';
@@ -26,19 +26,25 @@ export async function addWebsite(
 ): Promise<IWebsite> {
   const normalized = await normalizeAndValidateUrl(input.url);
 
+  // Plan limit enforced server-side BEFORE the liveness probe — a user
+  // over their limit gets PLAN_LIMIT fast instead of waiting on a fetch.
+  await assertCanAddWebsite(userId);
+  const limits = await getLimits(userId);
+
   // Liveness probe — domain must actually respond to HTTP(S)
   const probe = await fetchPage(normalized, 8000);
   if (probe.status === null) {
     throw badRequest(`Site is unreachable: ${probe.error || 'no response'}`);
   }
 
-  // Plan limit enforced server-side — before any document is created.
-  await assertCanAddWebsite(userId);
+  // First scheduled audit lands one plan-interval from now.
+  const nextRunAt = new Date(Date.now() + limits.auditIntervalMinutes * 60_000);
 
   return Website.create({
     userId,
     url: normalized,
     name: (input.name || '').trim(),
+    nextRunAt,
   });
 }
 

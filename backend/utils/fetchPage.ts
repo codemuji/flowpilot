@@ -40,13 +40,18 @@ export async function fetchPage(url: string, timeoutMs = TIMEOUT_MS): Promise<Fe
   } catch (err) {
     const responseTimeMs = Date.now() - started;
     const message = err instanceof Error ? err.message : 'Fetch failed';
+    // Node's fetch hides the real socket/DNS error in err.cause
+    // (e.g. ENOTFOUND, ECONNREFUSED) — surface its code for retry
+    // classification upstream.
+    const causeCode = (err as { cause?: { code?: string } })?.cause?.code;
+    const detail = causeCode ? `${causeCode}: ${message}` : message;
     return {
       ok: false,
       status: null,
       body: '',
       responseTimeMs,
       finalUrl: url,
-      error: message.includes('abort') ? `Timeout after ${timeoutMs}ms` : message,
+      error: message.includes('abort') ? `Timeout after ${timeoutMs}ms` : detail,
     };
   } finally {
     clearTimeout(timer);

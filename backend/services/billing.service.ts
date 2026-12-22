@@ -163,6 +163,7 @@ async function onPaymentSucceeded(event: BillingWebhookEvent) {
     { upsert: true, returnDocument: 'after' }
   );
   await applyPlanLimits(ownerId);
+  await rescheduleUserAudits(ownerId);
 }
 
 async function onSubscriptionChanged(event: BillingWebhookEvent) {
@@ -174,6 +175,7 @@ async function onSubscriptionChanged(event: BillingWebhookEvent) {
   sub.status = 'active';
   await sub.save();
   await applyPlanLimits(sub.userId.toString());
+  await rescheduleUserAudits(sub.userId.toString());
 }
 
 async function onSubscriptionCanceled(event: BillingWebhookEvent) {
@@ -184,6 +186,7 @@ async function onSubscriptionCanceled(event: BillingWebhookEvent) {
   sub.currentPeriodEnd = null;
   await sub.save();
   await applyPlanLimits(sub.userId.toString());
+  await rescheduleUserAudits(sub.userId.toString());
 }
 
 async function onPaymentFailed(event: BillingWebhookEvent) {
@@ -215,6 +218,20 @@ export async function applyPlanLimits(userId: string): Promise<void> {
     site.status = 'paused';
     await site.save();
   }
+}
+
+/**
+ * On plan change the audit interval changes — recompute nextRunAt for all
+ * active sites so the new cadence applies promptly (one interval from now)
+ * instead of waiting out the old schedule.
+ */
+async function rescheduleUserAudits(userId: string): Promise<void> {
+  const plan = await getLimits(userId);
+  const nextRunAt = new Date(Date.now() + plan.auditIntervalMinutes * 60_000);
+  await Website.updateMany(
+    { userId, status: 'active' },
+    { $set: { nextRunAt, lockedUntil: null } }
+  );
 }
 
 export async function getSubscriptionView(userId: string) {
