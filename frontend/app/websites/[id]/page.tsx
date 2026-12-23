@@ -91,10 +91,10 @@ const severityStyle: Record<string, string> = {
 };
 
 const ringColor: Record<string, string> = {
-  good: "#10b981",
-  mid: "#f59e0b",
-  bad: "#ef4444",
-  none: "#d4d4d8",
+  good: "#34d399",
+  mid: "#fbbf24",
+  bad: "#f87171",
+  none: "#2a3524",
 };
 
 /** Circular score gauge — conic-gradient ring, number overlaid in HTML
@@ -107,7 +107,7 @@ function ScoreRing({ score }: { score: number | null }) {
       <div
         className="h-full w-full rounded-full"
         style={{
-          background: `conic-gradient(${ringColor[tone]} ${pct}%, #e4e4e7 0)`,
+          background: `conic-gradient(${ringColor[tone]} ${pct}%, #2a3524 0)`,
         }}
       />
       <div className="absolute inset-[10px] flex flex-col items-center justify-center rounded-full bg-white">

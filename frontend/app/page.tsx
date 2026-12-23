@@ -55,10 +55,10 @@ export default function Home() {
       {/* Hero */}
       <main className="flex flex-1 flex-col">
         <section className="relative overflow-hidden">
-          {/* Soft indigo→violet wash behind the hero — depth without noise. */}
+          {/* Soft lime wash behind the hero — depth without noise. */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_50%_at_50%_0%,rgb(99_102_241/0.10),transparent_70%),radial-gradient(40%_35%_at_80%_10%,rgb(219_39_119/0.07),transparent_70%)]"
+            className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_50%_at_50%_0%,rgb(140_179_29/0.12),transparent_70%),radial-gradient(40%_35%_at_80%_10%,rgb(140_179_29/0.06),transparent_70%)]"
           />
           <div className="relative mx-auto flex w-full max-w-5xl flex-col items-center gap-6 px-6 pt-16 pb-12 text-center sm:pt-24">
             <span className="animate-fade-up rounded-full border border-indigo-200 bg-white/80 px-4 py-1.5 text-sm font-medium text-indigo-700 shadow-sm backdrop-blur">
@@ -75,7 +75,7 @@ export default function Home() {
             <div className="animate-fade-up mt-2 flex flex-wrap items-center justify-center gap-3 [animation-delay:240ms]">
               <Link
                 href="/signup"
-                className="pressable inline-flex min-h-11 items-center rounded-lg bg-indigo-600 px-6 py-3 text-base font-medium text-white shadow-[0_8px_24px_-8px_rgb(79_70_229/0.6)] hover:bg-indigo-700"
+                className="pressable inline-flex min-h-11 items-center rounded-lg bg-indigo-600 px-6 py-3 text-base font-medium text-white shadow-[0_8px_24px_-8px_rgb(140_179_29/0.5)] hover:bg-indigo-700"
               >
                 Start free — no card required
               </Link>
@@ -103,7 +103,7 @@ export default function Home() {
                   className="lift animate-fade-up rounded-xl border border-zinc-200 bg-white p-5 shadow-sm [animation-delay:60ms]"
                   style={{ animationDelay: `${60 + i * 90}ms` }}
                 >
-                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-sm font-bold text-white shadow-sm">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#8CB31D] text-sm font-bold text-white shadow-sm">
                     {s.n}
                   </span>
                   <h3 className="mt-3 font-semibold text-zinc-900">{s.title}</h3>
@@ -156,7 +156,7 @@ export default function Home() {
                   href={p.href}
                   className={`pressable mt-6 inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-2.5 text-sm font-medium ${
                     p.highlight
-                      ? "bg-indigo-600 text-white shadow-[0_8px_20px_-8px_rgb(79_70_229/0.6)] hover:bg-indigo-700"
+                      ? "bg-indigo-600 text-white shadow-[0_8px_20px_-8px_rgb(140_179_29/0.5)] hover:bg-indigo-700"
                       : "border border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-50"
                   }`}
                 >

@@ -1,16 +1,13 @@
 @import "tailwindcss";
 
 /*
- * FlowPilot design tokens (Tailwind v4).
- *
- * One accent (indigo), neutral zinc scale, semantic emerald/amber/red.
- * Cards: rounded-xl + border-zinc-200 + bg-white + shadow-sm.
- * Controls: rounded-lg, 44px min tap targets on primary actions.
- * Type: Geist sans; headings text-2xl font-semibold, body text-sm/base.
+ * FlowPilot design tokens — dark theme.
+ * Brand anchors: #0A0C09 page, #1B1F1A surface, #2D3F0E olive line,
+ * #8CB31D lime accent. Everything below is a tint/shade of those four.
  */
 :root {
-  --background: #ffffff;
-  --foreground: #18181b;
+  --background: #0a0c09;
+  --foreground: #eef1e4;
 }
 
 @theme inline {
@@ -18,10 +15,72 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-  /* Strong ease-out (emil-design-eng): instant feedback, no sluggish start. */
+  /* Strong ease-out: instant feedback, no sluggish start. */
   --ease-snappy: cubic-bezier(0.23, 1, 0.32, 1);
   --animate-fade-up: fade-up 550ms var(--ease-snappy) both;
   --animate-fade-in: fade-in 400ms ease both;
+}
+
+/*
+ * Palette remap — every zinc/indigo/semantic utility resolves to the
+ * dark brand palette, so components keep their class names.
+ * white -> surface #1B1F1A (dark text on lime stays correct since
+ * text-white resolves to the same dark surface tone).
+ */
+@theme {
+  --color-white: #1b1f1a;
+
+  --color-zinc-50: #12170f;
+  --color-zinc-100: #222a1c;
+  --color-zinc-200: #2a3524;
+  --color-zinc-300: #3b4a2c;
+  --color-zinc-400: #6d7c5b;
+  --color-zinc-500: #8f9c7d;
+  --color-zinc-600: #aeb99b;
+  --color-zinc-700: #cdd3bf;
+  --color-zinc-800: #e2e6d8;
+  --color-zinc-900: #eef1e4;
+  --color-zinc-950: #f6f8ee;
+
+  /* Accent: lime. 600 is the brand #8CB31D; text-on-dark stays lime. */
+  --color-indigo-50: #141b06;
+  --color-indigo-100: #1d270b;
+  --color-indigo-200: #3a4d14;
+  --color-indigo-300: #50691c;
+  --color-indigo-400: #6a8a24;
+  --color-indigo-500: #8cb31d;
+  --color-indigo-600: #8cb31d;
+  --color-indigo-700: #79b214;
+  --color-indigo-800: #5c8c10;
+  --color-indigo-900: #3f5f0b;
+
+  --color-emerald-50: #0d2015;
+  --color-emerald-100: #123020;
+  --color-emerald-200: #1d4d2e;
+  --color-emerald-300: #2f7a45;
+  --color-emerald-500: #34d399;
+  --color-emerald-600: #6ee7b7;
+  --color-emerald-700: #a7f3d0;
+
+  --color-amber-50: #241a08;
+  --color-amber-100: #33240c;
+  --color-amber-200: #4d3413;
+  --color-amber-300: #6b4a1a;
+  --color-amber-400: #8f6a24;
+  --color-amber-500: #fbbf24;
+  --color-amber-600: #fcd34d;
+  --color-amber-700: #fde68a;
+  --color-amber-800: #fef3c7;
+  --color-amber-900: #fef9c3;
+
+  --color-red-50: #2a0f0f;
+  --color-red-100: #361414;
+  --color-red-200: #552020;
+  --color-red-300: #7a2d2d;
+  --color-red-500: #f87171;
+  --color-red-600: #fca5a5;
+  --color-red-700: #fecaca;
+  --color-red-800: #fee2e2;
 }
 
 @keyframes fade-up {
@@ -66,12 +125,12 @@ body {
 }
 
 ::selection {
-  background: #c7d2fe;
+  background: #8cb31d55;
 }
 
 /* Visible keyboard focus everywhere — never remove without a replacement. */
 :focus-visible {
-  outline: 2px solid #4f46e5;
+  outline: 2px solid #8cb31d;
   outline-offset: 2px;
   border-radius: 4px;
 }
@@ -82,8 +141,6 @@ textarea:focus-visible {
   outline: none;
 }
 
-/* Press feedback on every interactive control — the interface should
-   feel like it heard the click. Subtle 0.97 scale, 150ms, ease-snappy. */
 @layer components {
   .pressable {
     transition: transform 150ms var(--ease-snappy), background-color 150ms ease,
@@ -102,13 +159,13 @@ textarea:focus-visible {
   @media (hover: hover) and (pointer: fine) {
     .lift:hover {
       transform: translateY(-2px);
-      box-shadow: 0 10px 28px -10px rgb(24 24 27 / 0.14);
+      box-shadow: 0 10px 28px -10px rgb(0 0 0 / 0.55);
     }
   }
 
-  /* Indigo→violet gradient text for hero accents. */
+  /* Lime→violet gradient text for hero accents — the one playful note. */
   .text-gradient {
-    background: linear-gradient(100deg, #4f46e5 0%, #7c3aed 55%, #db2777 110%);
+    background: linear-gradient(100deg, #b8e04a 0%, #8cb31d 45%, #8b5cf6 100%);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;

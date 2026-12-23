@@ -16,7 +16,7 @@ export default function SiteNav() {
     <header className="sticky top-0 z-40 border-b border-zinc-200/80 bg-white/80 backdrop-blur-md">
       <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3 sm:px-6">
         <Link href="/" className="flex items-center gap-2 text-lg font-semibold tracking-tight text-zinc-900">
-          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-500 to-violet-600 text-xs font-bold text-white shadow-sm" aria-hidden="true">F</span>
+          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#8CB31D] text-xs font-bold text-white shadow-sm" aria-hidden="true">F</span>
           FlowPilot
         </Link>
 
