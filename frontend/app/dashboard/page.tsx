@@ -63,7 +63,7 @@ export default function DashboardPage() {
     <main className="animate-fade-in mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6 sm:py-10">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">Dashboard</h1>
+          <h1 className="font-display text-2xl font-medium tracking-tight text-zinc-900">Dashboard</h1>
           <p className="mt-1 text-sm text-zinc-500">Welcome back{user?.name ? `, ${user.name}` : ""}.</p>
         </div>
         <button onClick={logout} className={btnSecondary}>

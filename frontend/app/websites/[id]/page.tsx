@@ -224,7 +224,7 @@ function WebsiteDetailInner() {
         <div className="flex min-w-0 items-start gap-3">
           <SiteAvatar url={website.url} name={website.name} size={44} />
           <div className="min-w-0">
-            <h1 className="truncate text-2xl font-semibold tracking-tight text-zinc-900">{website.name || website.url}</h1>
+            <h1 className="font-display truncate text-2xl font-medium tracking-tight text-zinc-900">{website.name || website.url}</h1>
             <p className="truncate text-sm text-zinc-500">{website.url}</p>
             <p className="mt-1 text-xs text-zinc-400">
               {website.status === "paused" && <span className="font-medium text-amber-600">paused · </span>}

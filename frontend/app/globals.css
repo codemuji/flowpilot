@@ -13,7 +13,9 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
+  /* Montserrat = UI/body; EB Garamond = display serif for headlines. */
+  --font-sans: var(--font-montserrat), Arial, Helvetica, sans-serif;
+  --font-display: var(--font-garamond), Georgia, serif;
   --font-mono: var(--font-geist-mono);
   /* Strong ease-out: instant feedback, no sluggish start. */
   --ease-snappy: cubic-bezier(0.23, 1, 0.32, 1);

@@ -64,8 +64,8 @@ export default function Home() {
             <span className="animate-fade-up rounded-full border border-indigo-200 bg-white/80 px-4 py-1.5 text-sm font-medium text-indigo-700 shadow-sm backdrop-blur">
               Website audits on autopilot
             </span>
-            <h1 className="animate-fade-up max-w-3xl text-4xl font-semibold tracking-tight text-zinc-900 sm:text-6xl [animation-delay:80ms]">
-              Know your site&apos;s health — <span className="text-gradient">without checking it yourself.</span>
+            <h1 className="font-display animate-fade-up max-w-3xl text-4xl font-medium tracking-tight text-zinc-900 sm:text-6xl [animation-delay:80ms]">
+              Know your site&apos;s health — <span className="text-gradient italic">without checking it yourself.</span>
             </h1>
             <p className="animate-fade-up max-w-2xl text-lg text-zinc-600 sm:text-xl [animation-delay:160ms]">
               FlowPilot crawls your pages on a schedule, scores technical health, SEO,
@@ -95,7 +95,7 @@ export default function Home() {
         {/* How it works */}
         <section className="border-y border-zinc-200 bg-zinc-50">
           <div className="mx-auto w-full max-w-5xl px-6 py-14">
-            <h2 className="text-center text-2xl font-semibold text-zinc-900">How it works</h2>
+            <h2 className="font-display text-center text-3xl font-medium tracking-tight text-zinc-900">How it works</h2>
             <div className="mt-8 grid gap-6 sm:grid-cols-3">
               {STEPS.map((s, i) => (
                 <div
@@ -116,7 +116,7 @@ export default function Home() {
 
         {/* Pricing */}
         <section className="mx-auto w-full max-w-5xl px-6 py-14">
-          <h2 className="text-center text-2xl font-semibold text-zinc-900">Simple pricing</h2>
+          <h2 className="font-display text-center text-3xl font-medium tracking-tight text-zinc-900">Simple pricing</h2>
           <p className="mt-2 text-center text-sm text-zinc-500">
             Every plan includes the full audit engine — paid plans add frequency, sites and AI.
           </p>

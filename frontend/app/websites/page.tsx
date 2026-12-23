@@ -152,7 +152,7 @@ export default function WebsitesPage() {
 
   return (
     <main className="animate-fade-in mx-auto w-full max-w-3xl flex-1 px-4 py-8 sm:px-6 sm:py-10">
-      <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">Websites</h1>
+      <h1 className="font-display text-2xl font-medium tracking-tight text-zinc-900">Websites</h1>
       <p className="mt-1 text-sm text-zinc-500">
         Add your live site — audits run automatically on your plan&apos;s schedule.
       </p>

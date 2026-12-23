@@ -19,7 +19,7 @@ export default function AuthCard({ title, children }: { title: string; children:
           </span>
           <span className="text-sm font-semibold tracking-tight text-zinc-900">FlowPilot</span>
         </div>
-        <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">{title}</h1>
+        <h1 className="font-display text-2xl font-medium tracking-tight text-zinc-900">{title}</h1>
         <div className="mt-6">{children}</div>
       </div>
     </main>
