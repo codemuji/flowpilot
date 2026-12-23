@@ -1,5 +1,6 @@
 import Link from "next/link";
 import HealthBadge from "./components/HealthBadge";
+import WaveGrid from "@/components/WaveGrid";
 
 const PLANS = [
   {
@@ -55,7 +56,9 @@ export default function Home() {
       {/* Hero */}
       <main className="flex flex-1 flex-col">
         <section className="relative overflow-hidden">
-          {/* Soft lime wash behind the hero — depth without noise. */}
+          {/* Living grid — subtle water-ripple blocks behind everything. */}
+          <WaveGrid />
+          {/* Soft lime wash over the grid — depth without noise. */}
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_50%_at_50%_0%,rgb(140_179_29/0.12),transparent_70%),radial-gradient(40%_35%_at_80%_10%,rgb(140_179_29/0.06),transparent_70%)]"
